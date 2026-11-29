@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": false,
-    "version": "0.1.2",
+    "version": "0.1.3",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "yatoon.js"
@@ -459,6 +459,6 @@ const YT_INDEX_URL = "https://raw.githubusercontent.com/insid0909-max/aniyomi-ma
         const ver = latest && verCmp(latest, mine) > 0 ? "📝 ⚠️ OLD " + mine + " → 새 버전 " + latest + " 있음, 확장 화면에서 업데이트" : "📝 " + (latest ? "🆕 NEW " : "") + mine + tail;
         const note = get("yatoon_listed_note");
         const addr = "📡 주소: " + this.getBaseUrl().replace(/^https:\/\//, "") + (note ? " · 🔎 " + note : "");
-        return [hd(ver), hd(addr)].concat(fl.apply(this, arguments) || []);
+        return [hd(addr), hd(ver)].concat(fl.apply(this, arguments) || []); // 0.1.3: 다른 확장처럼 📡 → 📝 순서
     };
 })();
