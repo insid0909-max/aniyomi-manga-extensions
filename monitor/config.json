@@ -142,6 +142,22 @@
     20
    ],
    "key": "mtoon"
+  },
+  {
+   "name": "야툰",
+   "currentFrom": {
+    "file": "mangayomi/yatoon.js",
+    "regex": "DEFAULT_BASE_URL = \"(https://yatoon\\d+\\.asia)\""
+   },
+   "pattern": "^https://yatoon(\\d+)\\.asia$",
+   "format": "https://yatoon{n}.asia",
+   "probe": "/",
+   "marker": "webtoon-card",
+   "range": [
+    -2,
+    10
+   ],
+   "key": "yatoon"
   }
  ],
  "replaceIn": [
@@ -163,7 +179,8 @@
   "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
   "mangayomi/goraetoon.js",
   "domains.json",
-  "mangayomi/mtoon.js"
+  "mangayomi/mtoon.js",
+  "mangayomi/yatoon.js"
  ],
  "indexFiles": [],
  "health": [
@@ -220,6 +237,12 @@
    "file": "mangayomi/goraetoon.js",
    "depth": "pages",
    "key": "goraetoon"
+  },
+  {
+   "name": "야툰 (망가요미)",
+   "file": "mangayomi/yatoon.js",
+   "depth": "pages",
+   "key": "yatoon"
   }
  ]
 }
