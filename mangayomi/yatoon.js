@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": false,
-    "version": "0.1.3",
+    "version": "0.1.4",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "yatoon.js"
@@ -28,6 +28,12 @@ const DOMAIN_RE = /^https:\/\/(?:www\.)?yatoon\d*\.[a-z]{2,8}$/i;
 const LABEL = "야툰";
 const DAYS = ["월", "화", "수", "목", "금", "토", "일", "열흘"];
 const GENRES = ["학원", "액션", "SF", "스토리", "판타지", "BL/백합", "개그/코미디", "연애/순정", "드라마", "로맨스", "시대극", "스포츠", "일상", "추리/미스터리", "공포/스릴러", "성인", "옴니버스", "에피소드", "무협", "소년", "기타"];
+const YT_RULE = "인기/최신 탭 규칙";
+const YT_RULE_CHOICES = ["저장하지 않음 (필터 결과만 보기)", "현재 조건을 인기 탭에 저장", "현재 조건을 최신 탭에 저장", "인기 탭을 기본값으로 복원", "최신 탭을 기본값으로 복원", "두 탭 모두 기본값으로 복원"];
+function ytPref(k) { try { const v = new SharedPreferences().getString(k, ""); return v === null || v === undefined ? "" : String(v); } catch (e) { return ""; } }
+function ytPut(k, v) { try { new SharedPreferences().setString(k, String(v)); } catch (e) { /* 무시 */ } }
+// 저장된 탭 조건 {fin, day, genre, company, sort} (없으면 null)
+function ytRule(tab) { try { const o = JSON.parse(ytPref("yatoon_rule_" + tab) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
 const COMPANIES = [["naver", "네이버"], ["daum", "다음"], ["kakao", "카카오"], ["rejin", "레진"], ["tomics", "투믹스"], ["toptoon", "탑툰"], ["comica", "코미카"], ["battlecomics", "배틀코믹"], ["comicgt", "코믹GT"], ["ktoon", "케이툰"], ["anitoon", "애니툰"], ["foxtoon", "폭스툰"], ["peanutoon", "피너툰"], ["bom", "봄툰"], ["comico", "코미코"], ["mootoon", "무툰"], ["etc", "기타"]];
 
 function first(n, s) { const a = n ? n.select(s) : []; return a.length ? a[0] : null; }
@@ -117,8 +123,8 @@ class DefaultExtension extends MProvider {
         return out;
     }
 
-    async getPopular(page) { return this.listing({ fin: "ongoing", day: "", genre: "", company: "", sort: "popular", keyword: "" }, page); }
-    async getLatestUpdates(page) { return this.listing({ fin: "ongoing", day: "", genre: "", company: "", sort: "latest", keyword: "" }, page); }
+    async getPopular(page) { return this.listing(Object.assign({ fin: "ongoing", day: "", genre: "", company: "", sort: "popular" }, ytRule("pop") || {}, { keyword: "" }), page); }
+    async getLatestUpdates(page) { return this.listing(Object.assign({ fin: "ongoing", day: "", genre: "", company: "", sort: "latest" }, ytRule("latest") || {}, { keyword: "" }), page); }
 
     async search(query, page, filters) {
         query = String(query || "").trim();
@@ -129,10 +135,19 @@ class DefaultExtension extends MProvider {
         }
         const p = { fin: "ongoing", day: "", genre: "", company: "", sort: "latest", keyword: query };
         if (!query) {
+            let rule = 0;
             for (const f of filters || []) {
+                if (f.name === YT_RULE) { rule = Number(f.state) || 0; continue; }
                 const v = f.values && f.values[f.state] ? f.values[f.state].value : "";
                 if (f.type && f.type in p) p[f.type] = v || p[f.type];
             }
+            // 인기/최신 탭 규칙: 지금 조건을 저장하거나 기본값으로 되돌림
+            const keep = JSON.stringify({ fin: p.fin, day: p.day, genre: p.genre, company: p.company, sort: p.sort });
+            if (rule === 1) ytPut("yatoon_rule_pop", keep);
+            else if (rule === 2) ytPut("yatoon_rule_latest", keep);
+            else if (rule === 3) ytPut("yatoon_rule_pop", "");
+            else if (rule === 4) ytPut("yatoon_rule_latest", "");
+            else if (rule === 5) { ytPut("yatoon_rule_pop", ""); ytPut("yatoon_rule_latest", ""); }
         }
         return this.listing(p, page);
     }
@@ -151,7 +166,7 @@ class DefaultExtension extends MProvider {
         labels.forEach((l, i) => { meta[l] = values[i] || ""; });
         const genre = String(meta["장르"] || "").split(/[,/·]/).map((x) => x.trim()).filter(Boolean);
         const author = meta["작가"] || meta["글/그림"] || "";
-        const desc = txt(first(doc, ".episode-description, .episode-summary-text, .episode-desc"));
+        const desc = txt(first(doc, ".episode-intro, .episode-description, .episode-summary-text, .episode-desc"));
         const eps = [];
         const addRows = (d) => {
             for (const a of d.select("a.episode-item")) {
@@ -211,13 +226,24 @@ class DefaultExtension extends MProvider {
     getFilterList() {
         const sel = (type, name, list) => ({ type_name: "SelectFilter", type, name, state: 0,
             values: list.map(([value, nm]) => ({ type_name: "SelectOption", name: nm, value })) });
+        const defs = [
+            ["fin", "연재/완결", [["ongoing", "연재"], ["complete", "완결"]]],
+            ["day", "요일", [["", "전체"], ...DAYS.map((d) => [d, d])]],
+            ["genre", "장르", [["", "전체"], ...GENRES.map((g) => [g, g])]],
+            ["company", "플랫폼", [["", "전체"], ...COMPANIES]],
+            ["sort", "정렬", [["latest", "최신순"], ["popular", "인기순"]]],
+        ];
+        const describe = (o, dflt) => {
+            if (!o) return dflt + " (기본)";
+            return defs.map(([k, , list]) => { const hit = list.find(([v]) => v === (o[k] || "")); return hit && hit[0] ? hit[1] : ""; }).filter(Boolean).join(" · ");
+        };
         return [
-            { type_name: "HeaderFilter", name: "검색어가 있으면 필터 무시 · 검색창에 새 주소(yatoonNNN.asia) 붙여 넣기" },
-            sel("fin", "연재/완결", [["ongoing", "연재"], ["complete", "완결"]]),
-            sel("day", "요일", [["", "전체"], ...DAYS.map((d) => [d, d])]),
-            sel("genre", "장르", [["", "전체"], ...GENRES.map((g) => [g, g])]),
-            sel("company", "플랫폼", [["", "전체"], ...COMPANIES]),
-            sel("sort", "정렬", [["latest", "최신순"], ["popular", "인기순"]]),
+            { type_name: "HeaderFilter", name: "검색어가 있으면 필터 무시 · 검색창에 새 주소를 붙여 넣으면 그 주소로 바꿈" },
+            ...defs.map(([k, n, list]) => sel(k, n, list)),
+            { type_name: "SeparatorFilter" },
+            { type_name: "HeaderFilter", name: "현재 인기: " + describe(ytRule("pop"), "연재 · 인기순") },
+            { type_name: "HeaderFilter", name: "현재 최신: " + describe(ytRule("latest"), "연재 · 최신순") },
+            { type_name: "SelectFilter", name: YT_RULE, state: 0, values: YT_RULE_CHOICES.map((c, i) => ({ type_name: "SelectOption", name: c, value: String(i) })) },
         ];
     }
 
