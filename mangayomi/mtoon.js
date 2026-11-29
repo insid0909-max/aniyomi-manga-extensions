@@ -1,4 +1,4 @@
-const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon175.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.54","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
+const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon175.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.55","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
 const MT_WV_PENDING = {};
 const MT_COVERS = {};
 function mtListScript(page,query,options){return '('+function(page,query,options){
@@ -54,7 +54,7 @@ class DefaultExtension extends MProvider{
     getBaseUrl(){return mtBase11();}
     async getPopular(page){return await mtPaged08(page,'',mtRule11('popular'));}
     async getLatestUpdates(page){return await mtPaged08(page,'',mtRule11('latest'));}
-    getFilterList(){const select=(type,name,rows)=>({type_name:'SelectFilter',type:type,param:type,name:name,state:0,values:rows.map(x=>({type_name:'SelectOption',name:x[0],value:x[1]}))});return [{type_name:'HeaderFilter',name:'제목 입력 시 검색 우선 · 장르 선택 시 요일 대신 장르 적용'},select('state','연재 상태',MT_STATES09),select('day','요일',MT_DAYS09),select('genre','장르',MT_GENRES09),{type_name:'HeaderFilter',name:'현재 주소: '+mtBase11()},{type_name:'HeaderFilter',name:'인기: '+mtRuleLabel11('popular')+' · 최신: '+mtRuleLabel11('latest')+(/저장 안 함|실패|못 받음/.test(mtKv('mt_rule_note'))?' · 🔖 '+mtKv('mt_rule_note'):'')},select('rule','탭 조건 저장',MT_RULES11)];}
+    getFilterList(){const select=(type,name,rows)=>({type_name:'SelectFilter',type:type,param:type,name:name,state:0,values:rows.map(x=>({type_name:'SelectOption',name:x[0],value:x[1]}))});return [{type_name:'HeaderFilter',name:'제목 입력 시 검색 우선 · 장르 선택 시 요일 대신 장르 적용'},select('state','목록',MT_STATES09),select('day','요일',MT_DAYS09),select('genre','장르',MT_GENRES09),{type_name:'HeaderFilter',name:'현재 주소: '+mtBase11()},{type_name:'HeaderFilter',name:'인기: '+mtRuleLabel11('popular')+' · 최신: '+mtRuleLabel11('latest')+(/저장 안 함|실패|못 받음/.test(mtKv('mt_rule_note'))?' · 🔖 '+mtKv('mt_rule_note'):'')},select('rule','인기/최신 탭 규칙',MT_RULES11)];}
     async search(query,page,filters){const q=String(query||'').trim(),options=mtRawRule11(filters),first=!q&&Number(page==null?1:page)===1;let result;try{result=await mtPaged08(page,q,options);}catch(e){if(first)mtRuleNote(filters,'저장 안 함 (목록 실패: '+String((e&&e.message)||e).slice(0,40)+')');throw e;}if(first){try{mtApplyRule11(filters,options);mtRuleNote(filters,'');}catch(e){mtRuleNote(filters,'저장 실패: '+String((e&&e.message)||e).slice(0,40));}}return result;}
     async getDetail(url){return await mtDetail10(url);}
     getSourcePreferences(){return [{key:'mt_domain',editTextPreference:{title:'사이트 주소',summary:'비워 두면 자동으로 찾은 주소(기본 mtoon175.asia). 직접 넣으면 그 주소를 바로 쓰고, 더 새 번호 주소가 확인되면 자동으로 바뀜',value:'',dialogTitle:'사이트 주소',dialogMessage:'예: https://mtoon175.asia (https:// 없어도 됨)'}},{key:'mt_auto_on',switchPreferenceCompat:{title:'주소 자동 찾기',summary:'사이트가 안 열리면 주소 목록·넘겨 준 주소·번호 주소(mtoonN.asia) 중 머니툰 화면이 확인된 주소로 바꿈. 기본 켬',value:true}},{key:'mt_direct_on',switchPreferenceCompat:{title:'바로 받기 (웹뷰 없이)',summary:'켜면 목록·회차 그림을 웹뷰 없이 바로 받아 봄(되면 더 빠름). 글리치는 설정의 SNI 파편화를 켜야 될 수 있음. 안 되면 4초 뒤 웹뷰로 넘어감. 기본 켬',value:true}}];}
@@ -300,7 +300,7 @@ const MT_GENRES09 = [["전체 (요일로 보기)", ""], ["판타지", "판타지
 function mtFilter09(filters){
     const rows=Array.isArray(filters)?filters:[];
     const pick=(key,name,values)=>{const f=rows.find(x=>x&&(x.type===key||x.param===key||x.name===name)),i=f?Number(f.state):0;return values[Number.isInteger(i)&&i>=0&&i<values.length?i:0][1];};
-    const day=pick('day','요일',MT_DAYS09);return {state:pick('state','연재 상태',MT_STATES09),day:day==='today'?String(new Date(Date.now()+9*3600000).getUTCDay()):day,genre:pick('genre','장르',MT_GENRES09)};
+    const day=pick('day','요일',MT_DAYS09);return {state:pick('state','목록',MT_STATES09),day:day==='today'?String(new Date(Date.now()+9*3600000).getUTCDay()):day,genre:pick('genre','장르',MT_GENRES09)};
 }
 
 async function mtDetail10(url){
@@ -314,7 +314,7 @@ async function mtDetail10(url){
     return detail;
 }
 
-const MT_RULES11=[['저장하지 않음','0'],['현재 조건을 인기 탭에 저장','1'],['현재 조건을 최신 탭에 저장','2'],['인기 탭 기본값 복원','3'],['최신 탭 기본값 복원','4'],['두 탭 기본값 복원','5']];
+const MT_RULES11=[['저장하지 않음 (필터 결과만 보기)','0'],['현재 조건을 인기 탭에 저장','1'],['현재 조건을 최신 탭에 저장','2'],['인기 탭을 기본값으로 복원','3'],['최신 탭을 기본값으로 복원','4'],['두 탭 모두 기본값으로 복원','5']];
 let MT_ORIGIN11='';
 // 0.1.34: 주소 규칙(다른 확장과 같게) — 직접 넣은 주소(mt_domain)는 바로 씀, 자동으로 찾은 주소(mt_origin11)가 번호가 더 크면 그 주소로 바꾸고 칸도 고침, 자동 찾기 끄면 직접 넣은 주소·기본 주소만
 const MT_DEFAULT='https://mtoon175.asia',MT_ORIGIN_RE=/^https:\/\/(?:www\.)?mtoon\d+\.asia$/;
@@ -334,12 +334,12 @@ function mtRule11(tab){try{const o=JSON.parse(new SharedPreferences().getString(
 function mtOptions11(o){if(!mtValidRule11(o))return null;return {state:o.state,day:o.day==='today'?String(new Date(Date.now()+32400000).getUTCDay()):o.day,genre:o.genre};}
 function mtRawRule11(filters){const o=mtFilter09(filters),f=(Array.isArray(filters)?filters:[]).find(x=>x&&(x.type==='day'||x.param==='day'||x.name==='요일'));if(f&&Number(f.state)===MT_DAYS09.findIndex(x=>x[1]==='today'))o.day='today';return o;}
 // 2026-11-15: 탭 조건 저장이 휴대폰에서 안 됨(사용자, 껐다 켜도 그대로, 시험 런타임에선 저장됨) → 마지막 저장 시도 결과를 필터 "인기 · 최신" 줄 끝 🔖 에 남김
-function mtRuleNote(filters,why){try{const f=(Array.isArray(filters)?filters:[]).find(x=>x&&(x.type==='rule'||x.param==='rule'||x.name==='탭 조건 저장'));const n=f?Number(f.state):NaN;const r=MT_RULES11[n];
+function mtRuleNote(filters,why){try{const f=(Array.isArray(filters)?filters:[]).find(x=>x&&(x.type==='rule'||x.param==='rule'||x.name==='인기/최신 탭 규칙'));const n=f?Number(f.state):NaN;const r=MT_RULES11[n];
     const d=new Date(Date.now()+32400000),z=(v)=>String(v).padStart(2,'0'),t=z(d.getUTCHours())+':'+z(d.getUTCMinutes());
     const msg=!f?'저장 칸 못 받음 (필터 '+(Array.isArray(filters)?filters.length:'없음')+'개)':!(n>=1&&n<=5)?'저장 선택 없음 (값 '+String(f.state)+')':why||(r?r[0].replace('현재 조건을 ','')+'함':'');
     new SharedPreferences().setString('mt_rule_note',t+' '+msg);}catch(_){}}
 function mtRuleLabel11(tab){const o=mtRule11(tab);if(!o)return '기본값 (연재·UP)';const day=MT_DAYS09.find(x=>x[1]===o.day);return (o.state==='완결'?'완결':'연재')+' / '+(o.genre||(day?day[0]:'UP'));}
-function mtApplyRule11(filters,options){const f=(Array.isArray(filters)?filters:[]).find(x=>x&&(x.type==='rule'||x.param==='rule'||x.name==='탭 조건 저장')),n=f?Number(f.state):0;if(![1,2,3,4,5].includes(n))return;try{const p=new SharedPreferences();if(n===1||n===2){if(!mtValidRule11(options))throw new Error('invalid rule');p.setString('mt_rule11_'+(n===1?'popular':'latest'),JSON.stringify(options));}else{if(n===3||n===5)p.setString('mt_rule11_popular','');if(n===4||n===5)p.setString('mt_rule11_latest','');}}catch(_){throw new Error('WV 0.1.26: 탭 조건 저장 실패');}}
+function mtApplyRule11(filters,options){const f=(Array.isArray(filters)?filters:[]).find(x=>x&&(x.type==='rule'||x.param==='rule'||x.name==='인기/최신 탭 규칙')),n=f?Number(f.state):0;if(![1,2,3,4,5].includes(n))return;try{const p=new SharedPreferences();if(n===1||n===2){if(!mtValidRule11(options))throw new Error('invalid rule');p.setString('mt_rule11_'+(n===1?'popular':'latest'),JSON.stringify(options));}else{if(n===3||n===5)p.setString('mt_rule11_popular','');if(n===4||n===5)p.setString('mt_rule11_latest','');}}catch(_){throw new Error('WV 0.1.26: 탭 조건 저장 실패');}}
 
 // ======================= 0.1.27: 공통 규칙 다시 넣기 (웹뷰 방식 0.1.26 은 그대로) =======================
 

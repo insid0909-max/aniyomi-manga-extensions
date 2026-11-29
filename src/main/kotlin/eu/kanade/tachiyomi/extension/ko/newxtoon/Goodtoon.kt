@@ -473,21 +473,15 @@ class Goodtoon : HttpSource(), ConfigurableSource {
         )
         private val GENRES = listOf(
             "전체" to "", "학원" to "school", "액션" to "action", "SF" to "sci-fi", "스토리" to "story",
-            "판타지" to "fantasy", "BL" to "bl", "개그" to "gag", "연애" to "romance-drama",
-            "드라마" to "drama", "로맨스" to "romance", "시대극" to "period", "스포츠" to "sports",
-            "일상" to "slice-of-life", "추리" to "mystery", "공포" to "horror", "성인" to "adult",
-            "옴니버스" to "omnibus", "에피소드" to "episode", "무협" to "martial-arts", "소년" to "shounen",
-            "기타" to "etc", "노벨피아" to "novelpia", "유부녀" to "married", "하드코어" to "hardcore",
-            "조교" to "training", "고수위" to "high-level", "능욕" to "abuse", "하렘" to "harem",
-            "강제" to "forced", "여성인기" to "female-popular", "남성인기" to "male-popular",
-            "3P" to "threesome", "후방주의" to "adult-warning", "백합" to "yuri",
+            "판타지" to "fantasy", "BL" to "bl", "개그" to "gag", "연애" to "romance-drama", "드라마" to "drama",
+            "로맨스" to "romance", "시대극" to "period", "스포츠" to "sports", "일상" to "slice-of-life", "추리" to "mystery",
+            "공포" to "horror", "성인" to "adult", "옴니버스" to "omnibus", "에피소드" to "episode", "무협" to "martial-arts",
+            "소년" to "shounen", "기타" to "etc", "하렘" to "harem", "강제" to "forced", "3P" to "threesome",
+            "백합" to "yuri", "스릴러" to "thriller", "게임" to "game", "SM" to "sm",
         )
         private val PLATS = listOf(
-            "전체" to "", "네이버" to "naver", "다음" to "daum", "카카오" to "kakao", "레진" to "rejin",
-            "투믹스" to "tomics", "탑툰" to "toptoon", "리디" to "ridi", "코미카" to "comica",
-            "배틀코믹스" to "battlecomics", "코믹GT" to "comicgt", "케이툰" to "ktoon", "애니툰" to "anitoon",
-            "폭스툰" to "foxtoon", "피너툰" to "peanutoon", "봄툰" to "bom", "코미코" to "comico",
-            "무툰" to "mootoon", "기타" to "etc",
+            "전체" to "", "네이버" to "naver", "카카오" to "kakao", "레진" to "rejin", "투믹스" to "tomics",
+            "탑툰" to "toptoon", "리디" to "ridi", "봄툰" to "bom", "기타" to "etc",
         )
     }
 }
