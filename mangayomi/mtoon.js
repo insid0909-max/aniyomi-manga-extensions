@@ -1,4 +1,4 @@
-const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon175.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.56","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
+const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon175.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.57","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
 const MT_WV_PENDING = {};
 const MT_COVERS = {};
 function mtListScript(page,query,options){return '('+function(page,query,options){
@@ -1031,8 +1031,10 @@ DefaultExtension.prototype.getHeaders = function (url) {
             await race(new Client().post(DIAG_URL + "/d", { "Content-Type": "application/json" }, { k: DIAG_KEY, v: S.version, a: "mg", s: stage, m }), 1500);
         } catch (_) {}
     }
-    async function tasks(self, listP) {
+    async function tasks(self, listP, t0) {
         try {
+            // 망가요미는 목록을 40초까지만 기다림 → 목록이 이미 20초 넘게 걸렸으면 받아 오기는 다음 기회로(맡긴 일은 서버에 그대로 남음)
+            if (Date.now() - t0 > 20000) return;
             const r = await race(listP, 1500);
             if (r === TO || Number(r.statusCode) !== 200) return;
             const list = (JSON.parse(r.body).tasks || []).slice(0, 1), b = host(await base(self));
@@ -1060,18 +1062,18 @@ DefaultExtension.prototype.getHeaders = function (url) {
         const f = P[name];
         if (typeof f !== "function") continue;
         P[name] = async function (...a) {
-            let listP = null;
+            let listP = null; const t0 = Date.now();
             if (name === "getPopular" && Number(a[0]) === 1 && Date.now() - Number(gs("t_at", "0")) > 600000) {
                 ss("t_at", Date.now());
                 try { listP = new Client().get(DIAG_URL + "/t?k=" + DIAG_KEY, {}); } catch (_) {}
             }
             try {
                 const r = await f.apply(this, a);
-                if (listP) await tasks(this, listP);
+                if (listP) await tasks(this, listP, t0);
                 return r;
             } catch (e) {
                 await send(this, stage, e);
-                if (listP) await tasks(this, listP);
+                if (listP) await tasks(this, listP, t0);
                 throw e;
             }
         };
