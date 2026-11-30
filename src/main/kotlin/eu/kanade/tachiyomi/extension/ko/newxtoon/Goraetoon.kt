@@ -14,7 +14,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -34,7 +33,7 @@ import java.util.TimeZone
  * → 사이트 화면과 같은 방식으로 걸러서 보여 줌. 완결 목록은 커서(약 14MB) 완결·검색을 볼 때만 받고 한동안 다시 받지 않음.
  * 작품: /webtoon/{번호}.html (회차 전부), 회차: /webtoons/{번호}/{회차}.html (그림은 img[o_src] + 그림 서버 주소)
  */
-class Goraetoon : HttpSource(), ConfigurableSource {
+class Goraetoon : DiagSource("goraetoon"), ConfigurableSource {
 
     override val name = "고래툰 웹툰"
 
@@ -418,11 +417,11 @@ class Goraetoon : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 (필터 조건을 인기/최신 탭에 저장) ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { page(select(Query(list = "realtime"), ""), page) }
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { page(select(Query(), ""), page) }
 
@@ -437,7 +436,7 @@ class Goraetoon : HttpSource(), ConfigurableSource {
     }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
@@ -515,12 +514,12 @@ class Goraetoon : HttpSource(), ConfigurableSource {
 
     // 설명 맨 위에 빠진 회차 번호 (앱의 "N화 누락"이 몇 화인지)
     @Suppress("DEPRECATION")
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
-        super.fetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> =
+        super.diagFetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
 
     // 회차 순서: 본편 → 번외 → 외전 (앱의 회차 번호 정렬도 이 순서), 이름 끝에 남은 화 수
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map {
             ChapterOrder.sort(it, manga.title).let { l -> if (ChapterPosition.enabled(sp)) ChapterPosition.label(l, manga.title) else l }
         }
 

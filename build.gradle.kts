@@ -6,6 +6,9 @@ plugins {
 val extCode = (project.findProperty("extVersionCode") as String?)?.toIntOrNull() ?: 1
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
     namespace = "eu.kanade.tachiyomi.extension.ko.newxtoon"
     compileSdk = 34
 
