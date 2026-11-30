@@ -23,6 +23,7 @@
 사용자가 "빠진 기능"을 매번 말하지 않도록, 새 소스는 기존 앱(NewXtoon·Toon11·Blacktoon·Bookkor·Goodtoon·Wolftoon)과 같은 기능을 처음부터 넣는다.
 
 ### Aniyomi/Tachiyomi (Kotlin, src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon)
+- **고정 User-Agent 는 연결 오류 연속 두 번일 때만**(2026-11-30, 애니 저장소와 같이): appClient 가 연결 오류 한 번에 APP_NO_UA 를 켜면 앱을 끌 때까지 모든 사이트 요청에 고정 UA 가 들어가 웹뷰 인증(Cloudflare 통과 쿠키는 브라우저 표시에 묶임)과 어긋나 인증이 일찍 끊김 → APP_UA_HITS 로 연속 두 번일 때만 켜고 UA 없이 성공하면 0. 10개(고래툰·네이버웹툰·늑대닷컴·늑대닷컴 만화·뉴엑스툰·굿툰·북코·블랙툰·11툰·툰코) 같은 코드. 툰코 생성자의 APP_NO_UA = true(UA 없으면 PC 화면)는 일부러 둠. 새 JS 소스도 같이.
 - `SiteTools`: `SiteRateLimit`(이미지 요청 제외), 주소 붙여넣기 열기(UrlOpen)
 - 도메인: 기본 도메인 + 설정 직접 입력 + 자동 찾기 스위치 + 자동 찾기, User-Agent 설정
 - `ExtStatus`: 필터 맨 위 상태(도메인·최근 확인 시각) 표시, monitor/config.json에 사이트 등록

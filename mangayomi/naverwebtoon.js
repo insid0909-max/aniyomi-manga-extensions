@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": false,
     "hasCloudflare": false,
-    "version": "0.1.32",
+    "version": "0.1.33",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "naverwebtoon.js"
@@ -546,6 +546,8 @@ function withParams(list, base) {
 // 망가요미 변형 앱(Mangayomi Glitch 등)은 User-Agent 를 넣어 주지 않아, 빼고 보내면 사이트가 연결을 끊거나 403 을 줌
 // → 그런 응답이면 User-Agent 를 넣어 다시 보내고, 그 뒤로는 처음부터 넣음 (원래 망가요미는 첫 요청이 성공해 그대로)
 let APP_NO_UA = false;
+// 2026-11-30: 연결 오류 한 번에 고정 User-Agent 를 계속 켜면 웹뷰 인증(브라우저 표시에 묶임)과 어긋나 인증이 일찍 끊김 → 연속 두 번일 때만 켬
+let APP_UA_HITS = 0;
 let APP_ALT = null;
 function appClient(raw) {
     const media = /\.(?:m3u8|mp4|ts|m4s|jpe?g|png|webp|gif|avif)(?:[?#]|$)/i;
@@ -589,7 +591,7 @@ function appClient(raw) {
             res = null;
             try {
                 const again = await call(raw, url, withUa(headers));
-                APP_NO_UA = true;
+                if (++APP_UA_HITS >= 2) APP_NO_UA = true;
                 return again;
             } catch (e2) {
                 const c = alt();
@@ -605,11 +607,12 @@ function appClient(raw) {
             try {
                 const again = await call(raw, url, withUa(headers));
                 if (again && again.statusCode && again.statusCode < 400) {
-                    APP_NO_UA = true;
+                    if (++APP_UA_HITS >= 2) APP_NO_UA = true;
                     return again;
                 }
             } catch (e) {}
         }
+        if (res && res.statusCode < 400) APP_UA_HITS = 0;
         return res;
     };
     return {
