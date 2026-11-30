@@ -1,5 +1,24 @@
 {
- "changedFiles": [],
- "domainChanges": [],
+ "changedFiles": [
+  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
+  "mangayomi/goraetoon.js",
+  "domains.json",
+  "changelog.json",
+  "업데이트내역.md"
+ ],
+ "domainChanges": [
+  {
+   "name": "고래툰",
+   "from": "https://005.grtoon.com",
+   "to": "https://006.grtoon.com",
+   "files": [
+    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
+    "mangayomi/goraetoon.js",
+    "domains.json",
+    "changelog.json",
+    "업데이트내역.md"
+   ]
+  }
+ ],
  "notes": []
 }
