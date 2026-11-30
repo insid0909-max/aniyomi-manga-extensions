@@ -19,7 +19,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -42,7 +41,7 @@ import rx.Observable
  * 북코 소설 (###.bookkor.com) - Laravel + Inertia 사이트라 페이지마다 <script data-page="app"> 에 화면 데이터(JSON)가 들어 있음.
  * 애니요미는 소설 화면이 없으므로, 본문 글자를 그림(페이지)으로 그려서 보여 준다 (글자 크기·테마는 확장 설정).
  */
-class Bookkor : HttpSource(), ConfigurableSource {
+class Bookkor : DiagSource("bookkor"), ConfigurableSource {
 
     override val name = "북코 소설"
 
@@ -305,7 +304,7 @@ class Bookkor : HttpSource(), ConfigurableSource {
     }
 
     /** 사이트의 "실시간 인기순위"(작품 페이지 옆 목록)를 인기 탭으로 씀 */
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> {
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> {
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { return fetchSearchManga(page, "", it) }
         return Observable.fromCallable {
             val home = fetchProps("$baseUrl/")
@@ -379,8 +378,8 @@ class Bookkor : HttpSource(), ConfigurableSource {
     }
 
     // 회차 이름 끝에 남은 화 수 ("51화 · 남은 102화")
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map { if (ChapterPosition.enabled(sp)) ChapterPosition.label(it.sortedByDescending { c -> c.chapter_number }, manga.title) else it }
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map { if (ChapterPosition.enabled(sp)) ChapterPosition.label(it.sortedByDescending { c -> c.chapter_number }, manga.title) else it }
 
     override fun chapterListParse(response: Response): List<SChapter> {
         val path = response.request.url.encodedPath
@@ -548,7 +547,7 @@ class Bookkor : HttpSource(), ConfigurableSource {
         return sl to starts
     }
 
-    override fun fetchPageList(chapter: SChapter): Observable<List<Page>> = Observable.fromCallable {
+    override fun diagFetchPageList(chapter: SChapter): Observable<List<Page>> = Observable.fromCallable {
         val (_, starts) = layout(loadDoc(chapter.url))
         val key = seg(chapter.url)
         val style = styleKey()
@@ -597,23 +596,23 @@ class Bookkor : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 + 필터 ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchLatestUpdates(page)
+            ?: super.diagFetchLatestUpdates(page)
 
     /** 붙여 넣은 사이트 주소 → 작품 주소 (모르는 모양이면 null) */
     private fun urlToManga(u: okhttp3.HttpUrl): String? =
         u.pathSegments.firstOrNull { it.isNotEmpty() }?.let { "/$it" }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
         tabRules.apply(filters)
         // 작품 주소를 붙여 넣으면 그 작품을 바로 보여 줌 (주소 번호가 달라도 됨)
         UrlOpen.open(query, HOST_REGEX, ::urlToManga, ::fetchMangaDetails)?.let { return it }
-        return super.fetchSearchManga(page, query, filters)
+        return super.diagFetchSearchManga(page, query, filters)
     }
 
     override fun getFilterList() = ExtStatus.prepend(

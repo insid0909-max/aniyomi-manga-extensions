@@ -25,7 +25,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -53,7 +52,7 @@ import java.util.concurrent.TimeUnit
  * 본문: 사이트가 화면 안(그림자 DOM)에 그려서 보여 줌 → 숨은 WebView 로 회차 화면을 열어 다 그려진 문단을 받음(망가요미판과 같은 스크립트).
  * 애니요미는 소설 화면이 없으므로 북코 소설처럼 본문 글자를 그림(페이지)으로 그림 (글자 크기·테마는 설정).
  */
-class TokiNovel : HttpSource(), ConfigurableSource {
+class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
 
     override val name = "토끼 소설"
 
@@ -308,18 +307,18 @@ class TokiNovel : HttpSource(), ConfigurableSource {
 
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> {
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> {
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { return fetchSearchManga(page, "", it) }
         return Observable.fromCallable { listing(page, Opts(sort = "views")) }
     }
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> {
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> {
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { return fetchSearchManga(page, "", it) }
         return Observable.fromCallable { updates(page, "") }
     }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchInner(p, q, filters) }
 
     private fun urlToManga(u: okhttp3.HttpUrl): String? =
@@ -375,7 +374,7 @@ class TokiNovel : HttpSource(), ConfigurableSource {
 
     override fun getMangaUrl(manga: SManga): String = baseUrl + "/novel/" + novelId(manga.url)
 
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> = Observable.fromCallable {
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> = Observable.fromCallable {
         detailsOf(fetchText("/novel/" + novelId(manga.url), false, "작품"))
     }
 
@@ -403,7 +402,7 @@ class TokiNovel : HttpSource(), ConfigurableSource {
     }
 
     // ---------- 회차 (커서로 오래된 쪽까지 이어 받음) ----------
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.fromCallable {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.fromCallable {
         val id = novelId(manga.url)
         val html = fetchText("/novel/$id", false, "작품")
         val total = EP_TOTAL.find(html)?.groupValues?.get(1)?.replace(Regex("\\D"), "")?.toIntOrNull() ?: 0
@@ -638,7 +637,7 @@ class TokiNovel : HttpSource(), ConfigurableSource {
         return sl to starts
     }
 
-    override fun fetchPageList(chapter: SChapter): Observable<List<Page>> = Observable.fromCallable {
+    override fun diagFetchPageList(chapter: SChapter): Observable<List<Page>> = Observable.fromCallable {
         val bs = blocks(loadDoc(chapter.url))
         val key = enc(chapter.url)
         val style = styleKey()

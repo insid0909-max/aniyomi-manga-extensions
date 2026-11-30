@@ -12,7 +12,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -27,7 +26,7 @@ import java.util.TimeZone
 import rx.Observable
 
 /** 늑대닷컴 (wfwf###.com) - 페이지가 euc-kr 이라 직접 CP949 로 풀고, 검색어·장르도 CP949 로 보냄 */
-class Wolftoon(private val comic: Boolean = false) : HttpSource(), ConfigurableSource {
+class Wolftoon(private val comic: Boolean = false) : DiagSource("wolftoon"), ConfigurableSource {
 
     override val name = if (comic) "늑대닷컴 만화" else "늑대닷컴 웹툰"
 
@@ -360,12 +359,12 @@ class Wolftoon(private val comic: Boolean = false) : HttpSource(), ConfigurableS
 
     // 설명 맨 위에 빠진 회차 번호 (앱의 "N화 누락"이 몇 화인지)
     @Suppress("DEPRECATION")
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
-        super.fetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> =
+        super.diagFetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
 
     // 회차 순서: 본편 → 번외 → 외전 (앱의 회차 번호 정렬도 이 순서)
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map {
             ChapterOrder.sort(it, manga.title).let { l -> if (ChapterPosition.enabled(sp)) ChapterPosition.label(l, manga.title) else l }
         }
 
@@ -450,13 +449,13 @@ class Wolftoon(private val comic: Boolean = false) : HttpSource(), ConfigurableS
     // ---------- 인기/최신 탭 규칙 (필터 조건을 인기/최신 탭에 저장) ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchPopularManga(page)
+            ?: super.diagFetchPopularManga(page)
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchLatestUpdates(page)
+            ?: super.diagFetchLatestUpdates(page)
 
     /** 붙여 넣은 사이트 주소 → 작품 주소 (모르는 모양이면 null) */
     private fun urlToManga(u: okhttp3.HttpUrl): String? =
@@ -464,14 +463,14 @@ class Wolftoon(private val comic: Boolean = false) : HttpSource(), ConfigurableS
             ?.let { id -> if (u.encodedPath == "/cl") "/cl?toon=$id" else "/list?toon=$id" }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
         tabRules.apply(filters)
         // 작품 주소를 붙여 넣으면 그 작품을 바로 보여 줌 (주소 번호가 달라도 됨)
         UrlOpen.open(query, HOST_REGEX, ::urlToManga, ::fetchMangaDetails)?.let { return it }
-        return super.fetchSearchManga(page, query, filters)
+        return super.diagFetchSearchManga(page, query, filters)
     }
 
     override fun getFilterList() = ExtStatus.prepend(

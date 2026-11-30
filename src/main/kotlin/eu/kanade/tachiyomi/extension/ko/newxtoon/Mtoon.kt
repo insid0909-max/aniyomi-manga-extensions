@@ -12,7 +12,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -36,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 회차: detail.php?wi=N 의 img 중 /data/file/ 그림 (광고 /ban/ 제외)
  * 사이트는 User-Agent 없는 요청을 Cloudflare 확인 화면(403)으로 막음 → 항상 휴대폰 UA 를 넣음
  */
-class Mtoon : HttpSource(), ConfigurableSource {
+class Mtoon : DiagSource("mtoon"), ConfigurableSource {
 
     override val name = "머니툰 웹툰"
     override val id: Long = uniqueSourceId("newxtoon.mtoon/ko/1")
@@ -324,11 +323,11 @@ class Mtoon : HttpSource(), ConfigurableSource {
     override fun chapterListRequest(manga: SManga) = GET(baseUrl + manga.url, headers)
 
     @Suppress("DEPRECATION")
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
-        super.fetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> =
+        super.diagFetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
 
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map { ChapterOrder.bundleSequence(it) }
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map { ChapterOrder.bundleSequence(it) }
             .map { if (ChapterPosition.enabled(sp)) ChapterPosition.label(it, manga.title) else it }
 
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Seoul") }
@@ -527,27 +526,27 @@ class Mtoon : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchPopularManga(page)
+            ?: super.diagFetchPopularManga(page)
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchLatestUpdates(page)
+            ?: super.diagFetchLatestUpdates(page)
 
     /** 붙여 넣은 사이트 주소 → 작품 주소 */
     private fun urlToManga(u: okhttp3.HttpUrl): String? =
         u.queryParameter("i")?.takeIf { u.encodedPath.endsWith("list.php") && it.all(Char::isDigit) }?.let { "/list.php?i=$it" }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
         tabRules.apply(filters)
         UrlOpen.open(query, HOST_REGEX, ::urlToManga, ::fetchMangaDetails)?.let { return it }
         if (query.isNotBlank()) return Observable.fromCallable { searchBoth(page, query.trim()) }
-        return super.fetchSearchManga(page, query, filters)
+        return super.diagFetchSearchManga(page, query, filters)
     }
 
     /**

@@ -13,7 +13,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -32,7 +31,7 @@ import java.util.TimeZone
  * 검색: /bbs/search.php?stx=, 작품: /작품이름, 회차: /작품이름_N화....html
  * 회차의 그림 목록은 페이지 안 toon_img 값(base64 로 감싼 img 태그)에 들어 있다.
  */
-class Toonkor : HttpSource(), ConfigurableSource {
+class Toonkor : DiagSource("toonkor"), ConfigurableSource {
 
     override val name = "툰코 웹툰"
 
@@ -366,12 +365,12 @@ class Toonkor : HttpSource(), ConfigurableSource {
 
     // 설명 맨 위에 빠진 회차 번호 (앱의 "N화 누락"이 몇 화인지)
     @Suppress("DEPRECATION")
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
-        super.fetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> =
+        super.diagFetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
 
     // 회차 순서: 본편 → 번외 → 외전 (앱의 회차 번호 정렬도 이 순서)
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map {
             ChapterOrder.sort(it, manga.title).let { l -> if (ChapterPosition.enabled(sp)) ChapterPosition.label(l, manga.title) else l }
         }
 
@@ -425,11 +424,11 @@ class Toonkor : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 (필터 조건을 인기/최신 탭에 저장) ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { listPage(listUrl("웹툰", "", "인기"), page) }
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { listPage(listUrl("웹툰", "", "최신"), page) }
 
@@ -441,7 +440,7 @@ class Toonkor : HttpSource(), ConfigurableSource {
     }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
@@ -450,7 +449,7 @@ class Toonkor : HttpSource(), ConfigurableSource {
         UrlOpen.open(query, HOST_REGEX, ::urlToManga, ::fetchMangaDetails)?.let { return it }
         if (query.isBlank()) return Observable.fromCallable { listPage(filterUrl(filters), page) }
         if (page > 1) return Observable.just(MangasPage(emptyList(), false))
-        return super.fetchSearchManga(page, query, filters)
+        return super.diagFetchSearchManga(page, query, filters)
     }
 
     private class SectionFilter : Filter.Select<String>("분류", SECTIONS.toTypedArray())

@@ -12,7 +12,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -35,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 작품: /ajax/episode-list.php?id=N (50개 넘으면 /ajax/episode-more.php?id=N&cursor_id= → JSON {html,hasMore,nextCursor})
  * 회차: /viewer/ID 의 img (/data/file/download/img/)
  */
-class Yatoon : HttpSource(), ConfigurableSource {
+class Yatoon : DiagSource("yatoon"), ConfigurableSource {
 
     override val name = "야툰"
     override val id: Long = uniqueSourceId("newxtoon.yatoon/ko/1")
@@ -262,16 +261,16 @@ class Yatoon : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { listing(defaultParams("popular"), page) }
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
             ?: Observable.fromCallable { listing(defaultParams("latest"), page) }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
@@ -339,14 +338,14 @@ class Yatoon : HttpSource(), ConfigurableSource {
     }
 
     @Suppress("DEPRECATION")
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> =
-        super.fetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
+    override fun diagFetchMangaDetails(manga: SManga): Observable<SManga> =
+        super.diagFetchMangaDetails(manga).map { MissingNote.apply(it) { fetchChapterList(manga).toBlocking().first() } }
 
     // ---------- 회차 (50개씩 이어 받음) ----------
     override fun chapterListRequest(manga: SManga) = GET(baseUrl + manga.url, ajaxHeaders())
 
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
-        super.fetchChapterList(manga).map {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> =
+        super.diagFetchChapterList(manga).map {
             ChapterOrder.sort(it, manga.title).let { l -> if (ChapterPosition.enabled(sp)) ChapterPosition.label(l, manga.title) else l }
         }
 

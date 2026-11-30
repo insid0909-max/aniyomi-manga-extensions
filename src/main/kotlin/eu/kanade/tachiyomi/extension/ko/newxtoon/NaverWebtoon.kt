@@ -12,7 +12,6 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -33,7 +32,7 @@ import java.util.TimeZone
  * 목록·작품·회차는 사이트가 쓰는 JSON(/api/...)을 그대로 읽고, 그림은 모바일 회차 화면(img.toon_image)에서 가져온다.
  * 미리보기·유료 회차(charge)는 목록에 넣지 않는다. 19세 작품은 WebView에서 네이버 로그인을 해야 볼 수 있다.
  */
-class NaverWebtoon : HttpSource(), ConfigurableSource {
+class NaverWebtoon : DiagSource("naverwebtoon"), ConfigurableSource {
 
     override val name = "네이버웹툰"
 
@@ -241,7 +240,7 @@ class NaverWebtoon : HttpSource(), ConfigurableSource {
     private fun articleListRequest(titleId: String, page: Int) =
         GET("$baseUrl/api/article/list?titleId=$titleId&page=$page", headers)
 
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.fromCallable {
+    override fun diagFetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.fromCallable {
         val tid = titleIdOf(manga.url)
         val out = mutableListOf<SChapter>()
         var page = 1
@@ -322,27 +321,27 @@ class NaverWebtoon : HttpSource(), ConfigurableSource {
     // ---------- 인기/최신 탭 규칙 (필터 조건을 인기/최신 탭에 저장) ----------
     private val tabRules by lazy { TabRules(id) }
 
-    override fun fetchPopularManga(page: Int): Observable<MangasPage> =
+    override fun diagFetchPopularManga(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.POPULAR, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchPopularManga(page)
+            ?: super.diagFetchPopularManga(page)
 
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
+    override fun diagFetchLatestUpdates(page: Int): Observable<MangasPage> =
         tabRules.saved(TabRules.LATEST, getFilterList())?.let { fetchSearchManga(page, "", it) }
-            ?: super.fetchLatestUpdates(page)
+            ?: super.diagFetchLatestUpdates(page)
 
     /** 붙여 넣은 작품·회차 주소 → 작품 주소 */
     private fun urlToManga(u: okhttp3.HttpUrl): String? =
         u.queryParameter("titleId")?.takeIf { it.all(Char::isDigit) }?.let { "/webtoon/list?titleId=$it" }
 
     // 검색 띄어쓰기: 결과가 없으면 띄어쓰기 뺀 검색어 등으로 다시 찾음(SearchSpacing)
-    override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
+    override fun diagFetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
         SearchSpacing.wrap(page, query) { q, p -> fetchSearchMangaInner(p, q, filters) }
 
     private fun fetchSearchMangaInner(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
         tabRules.apply(filters)
         // 작품(또는 회차) 주소를 붙여 넣으면 그 작품을 바로 보여 줌
         UrlOpen.open(query, HOST_REGEX, ::urlToManga, ::fetchMangaDetails)?.let { return it }
-        return super.fetchSearchManga(page, query, filters)
+        return super.diagFetchSearchManga(page, query, filters)
     }
 
     private class ListFilter : Filter.Select<String>("목록", LISTS.map { it.first }.toTypedArray())
