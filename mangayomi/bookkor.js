@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.70",
+    "version": "0.1.71",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -1467,6 +1467,7 @@ function uaFix(h) {
     return out;
 }
 async function webUaLearn() {
+    return; // 2026-12-01 끔: 글자 파일 화면에선 웹뷰 답이 안 와 매번 5초 기다리다 실패(1시간마다) — 한 번도 성공 못 함
     if (typeof evaluateJavascriptViaWebview !== "function") return;
     let sp;
     try { sp = new SharedPreferences(); } catch (e) { return; }
