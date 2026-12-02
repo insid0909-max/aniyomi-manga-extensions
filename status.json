@@ -6,7 +6,7 @@
    "domainSince": "2026-11-24T06:07:17.593Z",
    "ok": true,
    "msg": "목록 23개, 회차 624개, 이미지 214장, 연재",
-   "checkedAt": "2026-12-01T12:11:31.096Z"
+   "checkedAt": "2026-12-02T10:59:32.150Z"
   },
   "goodtoon": {
    "origin": "https://www.goodtoon013.com",
@@ -14,7 +14,7 @@
    "domainSince": "2026-11-27T04:18:25.675Z",
    "ok": true,
    "msg": "목록 63개, 회차 252개, 이미지 14장, 연재",
-   "checkedAt": "2026-12-01T12:11:32.457Z"
+   "checkedAt": "2026-12-02T10:59:33.539Z"
   },
   "blacktoon": {
    "origin": "https://blacktoon511.com",
@@ -22,7 +22,7 @@
    "domainSince": "2026-11-26T05:28:25.022Z",
    "ok": true,
    "msg": "목록 24개, 회차 221개, 이미지 16장, 완결",
-   "checkedAt": "2026-12-01T12:11:34.254Z"
+   "checkedAt": "2026-12-02T10:59:35.794Z"
   },
   "wolftoon": {
    "origin": "https://wfwf550.com",
@@ -30,7 +30,7 @@
    "domainSince": "2026-12-01T12:11:25.719Z",
    "ok": true,
    "msg": "목록 36개, 회차 132개, 이미지 60장, 연재",
-   "checkedAt": "2026-12-01T12:11:37.968Z"
+   "checkedAt": "2026-12-02T10:59:40.566Z"
   },
   "bookkor": {
    "origin": "https://019.bookkor.com",
@@ -38,15 +38,15 @@
    "domainSince": "2026-12-01T12:11:26.451Z",
    "ok": false,
    "msg": "본문이 비어 있습니다",
-   "checkedAt": "2026-12-01T12:11:39.711Z"
+   "checkedAt": "2026-12-02T10:59:42.385Z"
   },
   "toonkor": {
    "origin": "https://012.toonkor.net",
    "domain": "alive",
    "domainSince": "2026-12-01T12:11:26.868Z",
    "ok": true,
-   "msg": "목록 30개, 회차 145개, 이미지 2장, 연재",
-   "checkedAt": "2026-12-01T12:11:40.608Z"
+   "msg": "목록 30개, 회차 319개, 이미지 101장, 연재",
+   "checkedAt": "2026-12-02T10:59:43.431Z"
   },
   "goraetoon": {
    "origin": "https://006.grtoon.com",
@@ -54,7 +54,7 @@
    "domainSince": "2026-11-30T04:30:19.401Z",
    "ok": true,
    "msg": "목록 30개, 회차 22개, 이미지 132장, 연재",
-   "checkedAt": "2026-12-01T12:11:44.109Z"
+   "checkedAt": "2026-12-02T10:59:46.760Z"
   },
   "mtoon": {
    "origin": "https://mtoon178.asia",
@@ -64,12 +64,12 @@
   "toon11": {
    "ok": true,
    "msg": "목록 101개, 회차 318개, 이미지 25장, 상태 미확인",
-   "checkedAt": "2026-12-01T12:11:37.000Z"
+   "checkedAt": "2026-12-02T10:59:39.164Z"
   },
   "wolftoon_comic": {
    "ok": true,
    "msg": "목록 36개, 회차 1145개, 이미지 17장, 상태 미확인",
-   "checkedAt": "2026-12-01T12:11:41.962Z"
+   "checkedAt": "2026-12-02T10:59:44.597Z"
   }
  }
 }
