@@ -1,0 +1,33 @@
+name: PR 검사
+
+# PR 을 만들면 합치기 전에 컴파일·망가요미 JS 문법만 확인 (정식 목록·gh-pages 에는 아무것도 올리지 않음).
+# 2026-12-03 사용자 "1": 작업 환경에서 부품 저장소가 막혀 Kotlin 컴파일을 확인 못 할 때도 합치기 전에 확인하려고 추가.
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 컴파일·JS 문법 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 망가요미 JS 문법 검사
+        run: |
+          for f in mangayomi/*.js; do node --check "$f" || exit 1; done
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.9"
+
+      - name: Kotlin 컴파일
+        run: gradle compileDebugKotlin --stacktrace
