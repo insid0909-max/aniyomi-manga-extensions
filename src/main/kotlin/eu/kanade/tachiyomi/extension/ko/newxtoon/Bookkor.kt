@@ -1,13 +1,19 @@
 package eu.kanade.tachiyomi.extension.ko.newxtoon
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
@@ -35,6 +41,8 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import rx.Observable
 
 /**
@@ -486,10 +494,21 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
     private fun loadDoc(chapterPath: String): Doc {
         val cacheKey = "$chapterPath|${gap()}"
         synchronized(docCache) { docCache[cacheKey] }?.let { return it }
-        val ep = fetchProps(baseUrl + chapterPath).optJSONObject("episode") ?: throw Exception("회차 정보를 찾을 수 없습니다")
+        val props = fetchProps(baseUrl + chapterPath)
+        val ep = props.optJSONObject("episode") ?: throw Exception("회차 정보를 찾을 수 없습니다")
         val body = ep.optJSONObject("body")
-        val raw = body?.let { it.str("html").ifEmpty { it.str("text") } }.orEmpty()
-        val paragraphs = if (body?.str("type").let { it.isNullOrEmpty() || it == "html" }) {
+        var raw = body?.let { it.str("html").ifEmpty { it.str("text") } }.orEmpty()
+        var fromWeb = false
+        // 2026-12-03: 사이트가 회차 화면 자료에서 본문을 빼고 표(bodyTicket)만 줌 → 숨은 웹뷰로 회차 화면을 열어
+        // 사이트가 본문 칸(article.novel-reader)에 그린 내용을 가져옴(서명 계산 등은 하지 않음)
+        if (raw.isEmpty() && props.optString("bodyTicket").isNotEmpty()) {
+            val got = readBodyWithWebView(baseUrl + chapterPath)
+                ?: throw Exception("본문을 받지 못했어요(웹뷰 시간 초과). 메뉴 → WebView 로 이 회차를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰]")
+            if (got == "__NONE__") throw Exception("사이트에 아직 이 회차 본문이 없어요(사이트 표시: 본문 미확보). 잠시 뒤 다시 열어 주세요")
+            raw = got
+            fromWeb = true
+        }
+        val paragraphs = if (fromWeb || body?.str("type").let { it.isNullOrEmpty() || it == "html" }) {
             Jsoup.parse(raw).body().let { b ->
                 b.select("p, div, br").forEach { if (it.tagName() == "br") it.after("\n") }
                 b.select("p").map { it.text().trim() }.ifEmpty { b.wholeText().split("\n").map { it.trim() } }
@@ -500,6 +519,53 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
         val text = paragraphs.filter { it.isNotEmpty() }.joinToString(if (gap()) "\n\n" else "\n")
         if (text.isEmpty()) throw Exception("본문이 비어 있습니다")
         return Doc(ep.str("title"), text).also { synchronized(docCache) { docCache[cacheKey] = it } }
+    }
+
+    private class BodyBridge(private val done: (String) -> Unit) {
+        @JavascriptInterface
+        fun setResponse(s: String) = done(s)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun readBodyWithWebView(url: String): String? {
+        val latch = CountDownLatch(1)
+        var result: String? = null
+        val handler = Handler(Looper.getMainLooper())
+        var webView: WebView? = null
+        handler.post {
+            try {
+                val wv = WebView(app)
+                webView = wv
+                wv.settings.javaScriptEnabled = true
+                wv.settings.domStorageEnabled = true
+                wv.settings.userAgentString = userAgent
+                wv.addJavascriptInterface(
+                    BodyBridge { s ->
+                        if (result == null) {
+                            result = s
+                            latch.countDown()
+                        }
+                    },
+                    "BkBridge",
+                )
+                wv.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, u: String?) {
+                        view.evaluateJavascript(BODY_JS, null)
+                    }
+                }
+                wv.loadUrl(url, mapOf("Referer" to "$baseUrl/"))
+            } catch (e: Throwable) {
+                latch.countDown()
+            }
+        }
+        latch.await(BODY_TIMEOUT_S, TimeUnit.SECONDS)
+        handler.post {
+            runCatching {
+                webView?.stopLoading()
+                webView?.destroy()
+            }
+        }
+        return result?.takeIf { it.isNotEmpty() }
     }
 
     private fun gap(): Boolean = try {
@@ -638,6 +704,12 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
     class GenreBox(name: String) : Filter.CheckBox(name)
 
     companion object {
+        private const val BODY_TIMEOUT_S = 25L
+        private const val BODY_JS = "(function(){if(window.__bkBody)return;window.__bkBody=1;var n=0;var t=setInterval(function(){n++;" +
+            "var a=document.querySelector('article.novel-reader');" +
+            "if(a&&(a.innerText||'').trim().length>0){clearInterval(t);BkBridge.setResponse(a.innerHTML);return;}" +
+            "if(document.body&&/본문 미확보/.test(document.body.innerText||'')&&n>10){clearInterval(t);BkBridge.setResponse('__NONE__');return;}" +
+            "if(n>80)clearInterval(t);},300);})();"
         private const val KEY_DOMAIN = "pref_domain_key"
         private const val KEY_AUTO = "pref_auto_domain"
         private const val KEY_UA = "pref_user_agent"
