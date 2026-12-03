@@ -2,7 +2,6 @@
  "changedFiles": [
   "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
   "mangayomi/goodtoon.js",
-  "domains.json",
   "changelog.json",
   "업데이트내역.md"
  ],
@@ -14,7 +13,6 @@
    "files": [
     "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
     "mangayomi/goodtoon.js",
-    "domains.json",
     "changelog.json",
     "업데이트내역.md"
    ]
