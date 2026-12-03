@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.72",
+    "version": "0.1.73",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -800,11 +800,38 @@ class DefaultExtension extends MProvider {
         const ep = d.props.episode || {};
         const body = ep.body || {};
         let html = body.html || body.text || body.content || "";
+        // 2026-12-03: 사이트가 회차 화면 자료에서 본문을 빼고 표(bodyTicket)만 줌 — 사이트 화면이 그 표로 본문을 받아 그림 →
+        // 숨은 웹뷰로 회차 화면을 열어, 사이트가 본문 칸(article.novel-reader)에 그린 내용을 가져옴(서명 계산 등은 하지 않음)
+        if (!html && d.props.bodyTicket) {
+            const got = await this.bodyViaWebview(this.base + this.path(url));
+            if (got === "__NONE__") throw new Error("사이트에 아직 이 회차 본문이 없어요(사이트 표시: 본문 미확보). 잠시 뒤 다시 열어 주세요");
+            if (!got) throw new Error("본문을 받지 못했어요(웹뷰 시간 초과). 오른쪽 위 지구본(웹뷰)으로 이 회차를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰]");
+            return `<h2>${ep.title || name || ""}</h2>` + got;
+        }
         if (body.type && body.type !== "html") {
             html = String(html).split(/\n+/).map((l) => `<p>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("");
         }
         if (!html) throw new Error("본문이 비어 있습니다");
         return `<h2>${ep.title || name || ""}</h2>` + html;
+    }
+
+    async bodyViaWebview(pageUrl) {
+        if (typeof evaluateJavascriptViaWebview !== "function") return null;
+        const js = "(function(){if(window.__bkBody)return;window.__bkBody=1;var n=0;var t=setInterval(function(){n++;" +
+            "var a=document.querySelector('article.novel-reader');" +
+            "if(a&&(a.innerText||'').trim().length>0){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse',a.innerHTML);return;}" +
+            "if(document.body&&/본문 미확보/.test(document.body.innerText||'')&&n>10){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse','__NONE__');return;}" +
+            "if(n>80)clearInterval(t);},300);})();";
+        try {
+            const r = await Promise.race([
+                evaluateJavascriptViaWebview(pageUrl, { Referer: this.base + "/" }, [js], 25),
+                new Promise((ok) => setTimeout(() => ok(null), 27000)),
+            ]);
+            const v = r == null ? "" : String(r);
+            return v.length ? v : null;
+        } catch (e) {
+            return null;
+        }
     }
 
     async cleanHtmlContent(html) {
