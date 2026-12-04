@@ -225,6 +225,39 @@ function prefsFor(name) {
     return state.prefs[name];
 }
 
+// 본문 글자 섞임 알아보기 (2026-12-04, 사용자 "1~4진행"): 한글 가운데 흔히 쓰는 글자(KS X 1001 완성형 2,350자) 밖의 글자 비율.
+// 보통 글은 1~2% 안, 사이트가 글자를 섞어 보여 주면("2012뾐 5뙙 30흖") 40% 넘음 → 15% 넘으면 퍼센트를 돌려줌(점검은 정상으로 두고 표시만)
+let KS = null;
+function garbled(t) {
+    if (!KS) {
+        KS = new Set();
+        const td = new TextDecoder("euc-kr");
+        for (let a = 0xb0; a <= 0xc8; a++) for (let b = 0xa1; b <= 0xfe; b++) KS.add(td.decode(Uint8Array.from([a, b])));
+    }
+    const h = [...String(t)].filter((c) => c >= "가" && c <= "힣");
+    if (h.length < 100) return 0;
+    const r = Math.round((h.filter((c) => !KS.has(c)).length / h.length) * 100);
+    return r > 15 ? r : 0;
+}
+
+// 첫 그림을 실제로 받아 봄 (2026-12-04): 주소 개수만 세면 그림 서버가 막히거나 바뀐 것을 못 잡음.
+// 머리글은 그림 항목의 headers → 확장의 getHeaders(그림 주소) 순. 그림 모양(JPEG·PNG·GIF·WEBP·AVIF) 앞부분까지 확인
+async function firstImage(ext, pages, epUrl) {
+    const pg = pages[0];
+    const url = typeof pg === "string" ? pg : (pg && (pg.url || pg.imageUrl)) || "";
+    if (!/^https?:\/\//i.test(url)) return "첫 그림 주소 모양 확인 못 함";
+    let h = (pg && typeof pg === "object" && pg.headers) || null;
+    if (!h) { try { h = (typeof ext.getHeaders === "function" && (await ext.getHeaders(url))) || {}; } catch (e) { h = {}; } }
+    const where = url.replace(/^https?:\/\//, "").split(/[?#]/)[0].slice(0, 60);
+    let r = null;
+    for (let i = 0; i < 2 && !r; i++) { try { r = await request("GET", url, h); } catch (e) { if (i) throw new Error(`첫 그림 받기 실패 ${String(e && e.message || e).slice(0, 60)} (${where})`); } }
+    const b = String(r.body || "").slice(0, 16);
+    const isImg = /^\xff\xd8|^\x89PNG|^GIF8|^RIFF[\s\S]{4}WEBP|^[\s\S]{4}ftyp(avif|heic)/.test(b) || /^image\//i.test(String((r.headers || {})["content-type"] || ""));
+    if (Number(r.statusCode) !== 200 && Number(r.statusCode) !== 206) throw new Error(`첫 그림 HTTP ${r.statusCode} (${where})`);
+    if (!isImg) throw new Error(`첫 그림이 그림이 아님 (${where})`);
+    return "첫 그림 열림";
+}
+
 async function runHealth(item) {
     const { ext } = loadExtension(path.join(ROOT, item.file), prefsFor(item.name));
     const T = 120000;
@@ -246,12 +279,14 @@ async function runHealth(item) {
         const html = await withTimeout(ext.getHtmlContent(ep.name, ep.url), T, "본문");
         const len = String(html || "").replace(/<[^>]+>/g, "").trim().length;
         if (len < 200) throw new Error(`본문이 너무 짧음 ${len}자 (${first.name} ${ep.name})`);
-        return `목록 ${list.length}개, 회차 ${eps.length}개, 본문 ${len}자, ${st}`;
+        const mix = garbled(String(html || "").replace(/<[^>]+>/g, " "));
+        return `목록 ${list.length}개, 회차 ${eps.length}개, 본문 ${len}자${mix ? ` · ⚠️ 본문 글자 섞임 의심 ${mix}%` : ""}, ${st}`;
     }
     if (item.depth === "pages") {
         const pages = await withTimeout(ext.getPageList(ep.url), T, "이미지");
         if (!pages || !pages.length) throw new Error(`이미지 0개 (${first.name} ${ep.name})`);
-        return `목록 ${list.length}개, 회차 ${eps.length}개, 이미지 ${pages.length}장, ${st}`;
+        const img = await firstImage(ext, pages, ep.url);
+        return `목록 ${list.length}개, 회차 ${eps.length}개, 이미지 ${pages.length}장(${img}), ${st}`;
     }
     const videos = await withTimeout(ext.getVideoList(ep.url), T, "영상");
     if (!videos || !videos.length) throw new Error(`영상 주소 0개 (${first.name} ${ep.name})`);
