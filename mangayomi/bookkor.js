@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.73",
+    "version": "0.1.74",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -804,6 +804,7 @@ class DefaultExtension extends MProvider {
         // 숨은 웹뷰로 회차 화면을 열어, 사이트가 본문 칸(article.novel-reader)에 그린 내용을 가져옴(서명 계산 등은 하지 않음)
         if (!html && d.props.bodyTicket) {
             const got = await this.bodyViaWebview(this.base + this.path(url));
+            if (got === "__NOWV__") throw new Error("이 앱(실행 환경)에서는 웹뷰를 쓸 수 없어 본문을 받지 못했어요 [본문 · 웹뷰 없음]");
             if (got === "__NONE__") throw new Error("사이트에 아직 이 회차 본문이 없어요(사이트 표시: 본문 미확보). 잠시 뒤 다시 열어 주세요");
             if (!got) throw new Error("본문을 받지 못했어요(웹뷰 시간 초과). 오른쪽 위 지구본(웹뷰)으로 이 회차를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰]");
             return `<h2>${ep.title || name || ""}</h2>` + got;
@@ -816,7 +817,7 @@ class DefaultExtension extends MProvider {
     }
 
     async bodyViaWebview(pageUrl) {
-        if (typeof evaluateJavascriptViaWebview !== "function") return null;
+        if (typeof evaluateJavascriptViaWebview !== "function") return "__NOWV__";
         const js = "(function(){if(window.__bkBody)return;window.__bkBody=1;var n=0;var t=setInterval(function(){n++;" +
             "var a=document.querySelector('article.novel-reader');" +
             "if(a&&(a.innerText||'').trim().length>0){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse',a.innerHTML);return;}" +
