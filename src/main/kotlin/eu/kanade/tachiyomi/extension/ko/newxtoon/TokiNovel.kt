@@ -169,6 +169,10 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
             }
         }.getOrDefault(emptyList())
         for (h in guided) if (h != currentHost) open(h)?.let { return@synchronized it }
+        // 안내 페이지 맨 위(지금 주소)가 늦게 고쳐질 때가 있음(toki36 인데 실제는 toki38) → 그 다음 번호도 (2026-12-06)
+        guided.firstOrNull()?.let { Regex("""^([a-z]+)(\d+)\.([a-z]+)$""").find(it) }?.destructured?.let { (s, d, t) ->
+            for (i in 1..3) "$s${d.toInt() + i}.$t".takeIf { it != currentHost }?.let { open(it) }?.let { return@synchronized it }
+        }
         val m = Regex("""^([a-z]+)(\d+)\.([a-z]+)$""").find(currentHost) ?: return@synchronized null
         val (stem, num, tld) = m.destructured
         val n = num.toInt()
@@ -496,8 +500,21 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Doc>?) = size > 6
     }
 
+    @Volatile
+    private var readerOk: Pair<String, Long>? = null
+
+    /** 본문 웹뷰를 열기 전 지금 주소가 열리는지 확인(10분에 한 번) — 앱 통신으로 한 번 열어 보면 안 열릴 때 주소 자동 찾기(domainIntercept)가 돌아 baseUrl 이 바뀜.
+     *  (2026-12-06, 망가요미판 "목록 회차는 나오는데 본문 안나옴 · sbxh9 ERR_NAME_NOT_RESOLVED" 와 같은 대비) */
+    private fun readerCheck() {
+        val cur = baseUrl
+        readerOk?.let { if (it.first == cur && System.currentTimeMillis() - it.second < 600_000) return }
+        runCatching { client.newCall(GET("$cur/", headers)).execute().close() }
+        readerOk = baseUrl to System.currentTimeMillis()
+    }
+
     private fun loadDoc(chapterPath: String): Doc {
         synchronized(docCache) { docCache[chapterPath] }?.let { return it }
+        readerCheck()
         val raw = readWithWebView(baseUrl + chapterPath)
             ?: throw Exception("회차 본문을 받지 못했어요 (시간 초과). 메뉴 → WebView 에서 열기로 사이트를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰 ${READ_TIMEOUT_S}초]")
         val o = try {
@@ -763,7 +780,7 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
             key = KEY_DOMAIN
             title = "도메인 주소"
             summary = "비워두면 자동으로 찾은 주소 사용. 직접 넣으면 바로 그 주소를 쓰고, 더 새 번호 주소가 확인되면 자동으로 바뀜 (기본: $DEFAULT)"
-            dialogTitle = "도메인 주소 (예: https://sbxh9.com)"
+            dialogTitle = "도메인 주소 (예: https://toki38.com)"
             setDefaultValue("")
             setOnPreferenceChangeListener { _, v ->
                 val s = (v as String).trim().trimEnd('/')
@@ -795,7 +812,7 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
         private const val KEY_THEME = "pref_theme"
         private const val KEY_GAP = "pref_paragraph_gap"
         private const val KEY_LINE = "pref_line_spacing"
-        private const val DEFAULT = "https://sbxh9.com" // 2026-11-29 망가요미·주소 목록과 같게 (toki36 은 휴대폰에서 됐다 안 됐다 — 2026-11-13~14)
+        private const val DEFAULT = "https://toki38.com" // 2026-12-06 sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 — 망가요미·주소 목록과 같게
         private const val RENDER_HOST = "tokinovel-render.local"
         private const val PAGE_W = 1080
         private const val PAGE_H = 1800
