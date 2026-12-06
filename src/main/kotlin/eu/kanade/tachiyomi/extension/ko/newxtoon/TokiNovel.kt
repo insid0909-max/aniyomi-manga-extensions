@@ -500,21 +500,23 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Doc>?) = size > 6
     }
 
-    @Volatile
-    private var readerOk: Pair<String, Long>? = null
-
-    /** 본문 웹뷰를 열기 전 지금 주소가 열리는지 확인(10분에 한 번) — 앱 통신으로 한 번 열어 보면 안 열릴 때 주소 자동 찾기(domainIntercept)가 돌아 baseUrl 이 바뀜.
-     *  (2026-12-06, 망가요미판 "목록 회차는 나오는데 본문 안나옴 · sbxh9 ERR_NAME_NOT_RESOLVED" 와 같은 대비) */
-    private fun readerCheck() {
-        val cur = baseUrl
-        readerOk?.let { if (it.first == cur && System.currentTimeMillis() - it.second < 600_000) return }
-        runCatching { client.newCall(GET("$cur/", headers)).execute().close() }
-        readerOk = baseUrl to System.currentTimeMillis()
-    }
-
+    /** 본문이 실패했을 때만 지금 주소가 열리는지 앱 통신으로 한 번 열어 봄 — 안 열리면 주소 자동 찾기(domainIntercept)가 돌아 baseUrl 이 바뀜.
+     *  (2026-12-06, 망가요미판 "목록 회차는 나오는데 본문 안나옴 · sbxh9 ERR_NAME_NOT_RESOLVED". 미리 확인하면 보안 확인 403 에 걸려 느려지고
+     *  망가요미는 경고창이 떠서 실패 때만) */
     private fun loadDoc(chapterPath: String): Doc {
         synchronized(docCache) { docCache[chapterPath] }?.let { return it }
-        readerCheck()
+        return try {
+            readDoc(chapterPath)
+        } catch (e: Exception) {
+            if (BOT_MSG.containsMatchIn(e.message.orEmpty())) throw e
+            val before = baseUrl
+            runCatching { client.newCall(GET("$before/", headers)).execute().close() }
+            if (baseUrl == before) throw e
+            readDoc(chapterPath)
+        }
+    }
+
+    private fun readDoc(chapterPath: String): Doc {
         val raw = readWithWebView(baseUrl + chapterPath)
             ?: throw Exception("회차 본문을 받지 못했어요 (시간 초과). 메뉴 → WebView 에서 열기로 사이트를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰 ${READ_TIMEOUT_S}초]")
         val o = try {
@@ -570,6 +572,15 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
 
                     override fun onPageFinished(view: WebView, u: String?) {
                         view.evaluateJavascript(script, null)
+                    }
+
+                    // 주소를 못 찾거나 연결이 안 되면 기다리지 않고 바로 실패 (그다음 주소 확인)
+                    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+                    override fun onReceivedError(view: WebView, errorCode: Int, description: String?, failingUrl: String?) {
+                        if (result == null) {
+                            result = JSONObject().put("error", "사이트 주소가 열리지 않아요 (${description.orEmpty()})").toString()
+                            latch.countDown()
+                        }
                     }
                 }
                 wv.loadUrl(url, mapOf("Referer" to "$baseUrl/"))
@@ -831,6 +842,7 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
         private val DOMAIN_REGEX = Regex("""^https://(?:www\.)?(?:sbxh|toki|newtoki)\d+\.(?:com|org|net)$""")
         private val NOVEL_PATH = Regex("""/novel/(\d+)""")
         private val NUM_ONLY = Regex("""^\d+$""")
+        private val BOT_MSG = Regex("""봇 확인|퍼즐|본문을 내주지""")
         private val CF_MARK = Regex("""cf-chl-|cf-turnstile|<title>Just a moment""", RegexOption.IGNORE_CASE)
         private val NEXT_F = Regex("""self\.__next_f\.push\((\[[\s\S]*?\])\)</script>""")
         private val DETAIL_SECTION = Regex("""<section class="novel-detail">([\s\S]*?)</section>""")
