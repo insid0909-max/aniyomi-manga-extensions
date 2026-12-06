@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.3.97",
+    "version": "0.3.98",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "blacktoon.js"
@@ -921,18 +921,23 @@ class DefaultExtension extends MProvider {
             found = null;
         }
         if (!found) {
-            const cands = this.autoCandidates(current).filter(c => c !== current);
-            const hits = await Promise.all(cands.map(async c => {
-                try {
-                    const r = await this.client.get(c + AUTO_PROBE, { "Referer": c + "/" });
-                    return r.statusCode === 200 && String(r.body || "").toLowerCase().includes(AUTO_MARKER) ? c : null;
-                } catch (e) {
-                    return null;
-                }
-            }));
-            const ok = hits.filter(x => x);
-            ok.sort((a, b) => num(b) - num(a));
-            found = ok[0] || null;
+            // 다음 번호 30개 → 없으면 31~120 을 30개씩 (번호가 크게 뛰는 일이 있음: 512 → 570, 2026-12-07)
+            const ranges = [[-2, 30], [31, 60], [61, 90], [91, 120]];
+            for (const [a, b] of ranges) {
+                const cands = this.autoCandidates(current, a, b).filter(c => c !== current);
+                const hits = await Promise.all(cands.map(async c => {
+                    try {
+                        const r = await this.client.get(c + AUTO_PROBE, { "Referer": c + "/" });
+                        return r.statusCode === 200 && String(r.body || "").toLowerCase().includes(AUTO_MARKER) ? c : null;
+                    } catch (e) {
+                        return null;
+                    }
+                }));
+                const ok = hits.filter(x => x);
+                ok.sort((x, y) => num(y) - num(x));
+                found = ok[0] || null;
+                if (found) break;
+            }
         }
         if (found) prefs.setString("auto_domain", found);
         return found;
@@ -948,10 +953,10 @@ class DefaultExtension extends MProvider {
         return hosts[0] || null;
     }
 
-    autoCandidates(current) {
+    autoCandidates(current, from = -2, to = 30) {
         const n = parseInt((current.match(AUTO_NUM) || [0, "423"])[1], 10) || 423;
         const out = [];
-        for (let i = Math.max(1, n - 2); i <= n + 30; i++) out.push(`https://blacktoon${i}.com`);
+        for (let i = Math.max(1, n + from); i <= n + to; i++) out.push(`https://blacktoon${i}.com`);
         return out;
     }
 
