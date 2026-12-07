@@ -10,7 +10,7 @@ const mangayomiSources = [
         "itemType": 2,
         "isNsfw": false,
         "hasCloudflare": false,
-        "version": "0.1.18",
+        "version": "0.1.19",
         "dateFormat": "",
         "dateFormatLocale": "",
         "pkgPath": "tokinovel.js"
@@ -28,7 +28,6 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
 // 첫 화면 200 + "뉴토끼" 글자가 확인된 주소로 바꾸고 다시 받음. 검색창에 주소를 붙여 넣으면 확인 후 그 주소로(작품 주소면 그 작품).
 (function (P) {
     const DEF = "https://toki39.com"; // 2026-12-07 toki38 이 toki39 로 넘겨 줌 · 2026-12-06 사용자: sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 (toki36·37 도 toki38 로 넘겨 줌)
-    const CDN = "https://sbxh9.b-cdn.net";
     // 0.1.10: 마지막 목록을 어디서 받았는지 기록 → 필터 📡 줄 (추정으로 넣은 CDN·웹뷰 길이 실제로 쓰이는지 확인용)
     let WEB_USED = false;
     const host = (u) => String(u || "").replace(/^https?:\/\//, "");
@@ -39,7 +38,9 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     const HOST = /^https:\/\/(?:toki|sbxh|newtoki)\d+\.(?:com|org|net)$/;
     const RANK = { newtoki: 1, sbxh: 2, toki: 3 }; // 안내 페이지 변경 기록 차례
     const LEGACY = { toki: ["toki_url", "https://toki35.com"], sbxh: ["sbxh_url", "https://sbxh9.com"], newtoki: ["newtoki_url", "https://newtoki1.org"] };
-    const pref = (k) => { try { const v = new SharedPreferences().get(k); return v == null ? "" : String(v); } catch (_) { return ""; } };
+    // 0.1.19: get(키)는 설정 화면 키만 읽음(다른 키는 확장을 다시 실행한 뒤 빈 값) → 확장이 저장한 값(setString)은 getString 으로
+    const SET_KEYS = ["toki_domain", "toki_auto_on"];
+    const pref = (k) => { try { const p = new SharedPreferences(); const v = SET_KEYS.includes(k) ? p.get(k) : p.getString(k, ""); return v == null ? "" : String(v); } catch (_) { return ""; } };
     const save = (k, v) => { try { new SharedPreferences().setString(k, String(v)); } catch (_) {} };
     const norm = (u) => {
         let v = String(u || "").trim().replace(/\/+$/, "").toLowerCase();
@@ -161,24 +162,24 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
         if (TRY) return await F0.call(this, path, json);
         try { await follow(this.baseUrl); } catch (_) {}
         const cur = this.baseUrl;
-        // 0.1.9 (사용자 "진행", 2026-11-13): 목록·작품·회차 목록은 먼저 CDN 중계(sbxh9.b-cdn.net — 통신사 DNS 막힘·보안 확인을 덜 탐, 다른 저장소 Toki 소설 기본값)로.
-        // 본문은 지금처럼 사이트를 웹뷰로. CDN 이 안 되면 6시간 건너뜀.
-        if (Date.now() > (Number(pref("toki_cdn_fail_until")) || 0)) {
-            TRY = CDN;
-            try {
-                const v = await F0.call(this, path, json, true);
-                if (typeof v !== "string" || /\/novel/.test(v)) return mark("CDN", v);
-            } catch (_) {
-                // 아래에서 사이트 주소로
-            } finally {
-                TRY = "";
-            }
-            save("toki_cdn_fail_until", Date.now() + 6 * 3600000);
+        // 0.1.19 (2026-12-07, 사용자 화면 목록 다음 쪽·회차 목록마다 "Cloudflare verification required (HTTP 403)"):
+        // CDN 중계(sbxh9.b-cdn.net)는 이제 toki39 로 넘겨 주기만 함(302) → 쿠키 없이 넘어가 보안 확인 403 이 나는 것으로 추정 → 뺌.
+        // 보안 확인에 막히면 예비 주소·바로 다시 보내기 없이 숨은 웹뷰로 받고, 그 뒤 30분은 웹뷰로 먼저(앱 통신의 403 경고창을 반복하지 않음).
+        if (Date.now() < (Number(pref("toki_web_until")) || 0)) {
+            const w = await page(cur + path, json);
+            if (w !== undefined) return mark(`웹뷰 (${host(cur)})`, w);
         }
+        let err;
         try {
             return mark(host(cur), await F0.call(this, path, json, true));
-        } catch (_) {
-            // 다른 주소로
+        } catch (e) {
+            err = e;
+        }
+        if (/보안 확인/.test(String((err && err.message) || err))) {
+            const w = await page(cur + path, json);
+            if (w === undefined) throw err;
+            save("toki_web_until", Date.now() + 30 * 60000);
+            return mark(`웹뷰 (${host(cur)})`, w);
         }
         for (const b of BACKUP) {
             if (b === cur) continue;
@@ -276,6 +277,12 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
             NO_UA = false;
         }
     };
+    async function page(url, json) {
+        const web = await viaWeb(url, json, 15000);
+        if (!good(web, json)) return undefined;
+        if (!json) return web;
+        try { return JSON.parse(web); } catch (_) { return undefined; }
+    }
     const good = (t, json) => !!t && !CF.test(t) && (json ? /^\s*[\[{]/.test(t) : /\/novel/.test(t));
     async function viaWeb(url, json, wait) {
         const mark = json ? "J" : "H";
@@ -338,6 +345,10 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
             if (good(web, json)) {
                 body = web;
                 WEB_USED = true;
+            }
+            else if (noWeb) {
+                // 0.1.19: 웹뷰 전 단계 — 바로 다시 보내도 같은 403(경고창만 늘어남) → 부른 쪽이 웹뷰로 받음
+                throw new Error("사이트 보안 확인(Cloudflare)을 통과하지 못했어요." + diag(json ? "목록·회차" : "작품 화면", code, url, body));
             }
             else {
                 // 그 사이 통과 쿠키가 저장됐을 수 있음 → 한 번 더
@@ -418,7 +429,7 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     const NOTES_URL = "https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/main/changelog.json";
     const VER_URLS = ["https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/mangayomi/novel_index.json"];
     const sp = () => { try { return new SharedPreferences(); } catch (_) { return null; } };
-    const get = (k) => { const p = sp(); try { const v = p && p.get(k); return v == null ? "" : String(v); } catch (_) { return ""; } };
+    const get = (k) => { const p = sp(); try { const v = p && p.getString(k, ""); return v == null ? "" : String(v); } catch (_) { return ""; } }; // 0.1.19: setString 값은 getString 으로
     const set = (k, v) => { const p = sp(); try { p && p.setString(k, String(v)); } catch (_) {} };
     const cmp = (a, b) => {
         const x = String(a || "").split(".").map((n) => parseInt(n, 10) || 0);
