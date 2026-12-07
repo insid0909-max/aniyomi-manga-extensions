@@ -6,7 +6,7 @@
    "domainSince": "2026-11-24T06:07:17.593Z",
    "ok": true,
    "msg": "목록 23개, 회차 624개, 이미지 214장(첫 그림 열림), 연재",
-   "checkedAt": "2026-12-06T04:18:05.105Z"
+   "checkedAt": "2026-12-07T00:37:51.020Z"
   },
   "goodtoon": {
    "origin": "https://www.goodtoon014.com",
@@ -14,15 +14,15 @@
    "domainSince": "2026-12-03T22:18:10.769Z",
    "ok": true,
    "msg": "목록 63개, 회차 252개, 이미지 14장(첫 그림 열림), 연재",
-   "checkedAt": "2026-12-06T04:18:06.862Z"
+   "checkedAt": "2026-12-07T00:37:52.555Z"
   },
   "blacktoon": {
-   "origin": "https://blacktoon512.com",
-   "domain": "dead",
-   "domainSince": "2026-12-06T00:38:02.589Z",
-   "ok": false,
-   "msg": "주소가 바뀐 것 같아요. 브라우저에서 사이트가 열리면 그 주소를 검색창에 붙여 넣어 주세요. 브라우저에서는 열리는데 앱에서만 안 되면: 잠시 뒤 다시 · 앱 완전히 껐다 켜기 · 유니콘 등 DNS 앱을 쓰면 DNS 를 Google 로. [fetch failed [blacktoon512.com]]",
-   "checkedAt": "2026-12-06T04:18:12.029Z"
+   "origin": "https://blacktoon570.com",
+   "domain": "alive",
+   "domainSince": "2026-12-07T00:37:46.285Z",
+   "ok": true,
+   "msg": "목록 24개, 회차 221개, 이미지 16장(첫 그림 열림), 완결",
+   "checkedAt": "2026-12-07T00:37:58.560Z"
   },
   "wolftoon": {
    "origin": "https://wfwf553.com",
@@ -30,7 +30,7 @@
    "domainSince": "2026-12-06T00:38:03.879Z",
    "ok": true,
    "msg": "목록 36개, 회차 133개, 이미지 57장(첫 그림 열림), 연재",
-   "checkedAt": "2026-12-06T04:18:17.371Z"
+   "checkedAt": "2026-12-07T00:38:02.185Z"
   },
   "bookkor": {
    "origin": "https://020.bookkor.com",
@@ -38,15 +38,15 @@
    "domainSince": "2026-12-04T04:59:36.749Z",
    "ok": true,
    "msg": "목록 10개, 회차 1989개, 본문 5320자, 연재",
-   "checkedAt": "2026-12-06T04:18:21.045Z"
+   "checkedAt": "2026-12-07T00:38:15.145Z"
   },
   "toonkor": {
    "origin": "https://013.toonkor.net",
    "domain": "alive",
    "domainSince": "2026-12-04T04:59:37.497Z",
    "ok": true,
-   "msg": "목록 30개, 회차 204개, 이미지 116장(첫 그림 열림), 연재",
-   "checkedAt": "2026-12-06T04:18:22.159Z"
+   "msg": "목록 30개, 회차 307개, 이미지 122장(첫 그림 열림), 연재",
+   "checkedAt": "2026-12-07T00:38:16.551Z"
   },
   "goraetoon": {
    "origin": "https://006.grtoon.com",
@@ -54,7 +54,7 @@
    "domainSince": "2026-11-30T04:30:19.401Z",
    "ok": true,
    "msg": "목록 30개, 회차 98개, 이미지 125장(첫 그림 열림), 연재",
-   "checkedAt": "2026-12-06T04:18:26.498Z"
+   "checkedAt": "2026-12-07T00:38:20.986Z"
   },
   "mtoon": {
    "origin": "https://mtoon178.asia",
@@ -64,12 +64,12 @@
   "toon11": {
    "ok": true,
    "msg": "목록 101개, 회차 318개, 이미지 25장(첫 그림 열림), 상태 미확인",
-   "checkedAt": "2026-12-06T04:18:15.193Z"
+   "checkedAt": "2026-12-07T00:38:00.861Z"
   },
   "wolftoon_comic": {
    "ok": true,
    "msg": "목록 36개, 회차 1145개, 이미지 17장(첫 그림 열림), 상태 미확인",
-   "checkedAt": "2026-12-06T04:18:24.230Z"
+   "checkedAt": "2026-12-07T00:38:18.260Z"
   }
  }
 }
