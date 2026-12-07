@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.3.98",
+    "version": "0.3.99",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "blacktoon.js"
@@ -31,6 +31,15 @@ const BT_CACHE_MS = 30 * 60 * 1000; // 전체 작품 목록 저장 시간
 const BT_POSTER = "https://ttjsde.speedwebgo.com/";
 const BT_CDN = "https://aa3cc9.speedwebgo.com/";
 const BT_DATA_HOSTS = ["https://ttjsde.speedwebgo.com", "https://jsc.speedwebgo.com"];
+// 데이터 서버가 바뀌었을 때 페이지에서 찾아 실제로 작품 데이터를 받은 서버 (다음부터 먼저 시도)
+function btLearnedHosts() {
+    try {
+        const h = new SharedPreferences().getString("bt_data_host", "");
+        return /^https:\/\/[a-z0-9.-]+$/i.test(h) ? [h] : [];
+    } catch (e) {
+        return [];
+    }
+}
 const BT_VARS = "inc_url2|inc_url1|inc_url3|inc_url|poster_js|img_domain[2-8]?|img_per[3-8]|toonlistid|uptime|servtime";
 const BT_PLATFORMS = { 1: "네이버", 2: "다음", 3: "카카오", 4: "레진", 5: "투믹스", 6: "탑툰", 7: "코미카", 8: "배틀코믹", 9: "코믹GT", 10: "케이툰", 11: "애니툰", 12: "폭스툰", 13: "피너툰", 14: "봄툰", 15: "코미코", 16: "무툰", 17: "지존신마", 99: "기타" };
 const BT_TAGS = { 1: "학원", 2: "액션", 3: "SF", 4: "스토리", 5: "판타지", 6: "BL/백합", 7: "개그/코미디", 8: "연애/순정", 9: "드라마", 10: "로맨스", 11: "시대극", 12: "스포츠", 13: "일상", 14: "추리/미스터리", 15: "공포/스릴러", 16: "성인", 17: "옴니버스", 18: "에피소드", 19: "무협", 20: "소년", 99: "기타" };
@@ -1152,7 +1161,7 @@ class DefaultExtension extends MProvider {
         const why = { 0: [], 1: [] };
         const loadIndex = async index => {
             const cands = urls.filter(u => new RegExp(`/(?:webtoon_${index}|data/webtoon/webtoon_${index}_\\d+)\\.js`).test(u.split("?")[0]));
-            for (const h of [vars.inc_url2, vars.inc_url1].concat(BT_DATA_HOSTS)) {
+            for (const h of [vars.inc_url2, vars.inc_url1].concat(btLearnedHosts(), BT_DATA_HOSTS)) {
                 if (h) cands.push(`${h.replace(/\/+$/, "")}/webtoon_${index}.js`);
             }
             for (const u of cands) {
@@ -1168,9 +1177,48 @@ class DefaultExtension extends MProvider {
             return null;
         };
         const lists = await Promise.all([loadIndex(1), loadIndex(0)]);
+        // 데이터 서버가 바뀌면(speedwebgo.com 하위 주소가 없어짐, 2026-12-07) 페이지·같은 사이트 스크립트에 적힌 다른 서버에서도 찾아봄
+        let seen = [];
+        if (!lists[0] || !lists[1]) {
+            const extra = await this.dataHostsFromPage(html, pageUrl, vars, urls);
+            seen = extra.hosts;
+            const retry = async index => {
+                const cands = extra.urls.filter(u => new RegExp(`/(?:webtoon_${index}|data/webtoon/webtoon_${index}_\\d+)\\.js`).test(u.split("?")[0]));
+                for (const h of extra.hosts) cands.push(`${h}/webtoon_${index}.js`);
+                cands.push(`${this.base}/data/webtoon_${index}.js`);
+                for (const u of cands) {
+                    try {
+                        const body = await this.get(u, pageUrl);
+                        const arr = btArray(body, `data${index}`);
+                        if (arr && arr.length) {
+                            try {
+                                new SharedPreferences().setString("bt_data_host", u.split("/").slice(0, 3).join("/"));
+                            } catch (e) {
+                                // 저장 실패해도 계속
+                            }
+                            return arr;
+                        }
+                    } catch (e) {
+                        // 다음 후보
+                    }
+                }
+                return null;
+            };
+            const again = await Promise.all([lists[0] ? null : retry(1), lists[1] ? null : retry(0)]);
+            if (!lists[0]) lists[0] = again[0];
+            if (!lists[1]) lists[1] = again[1];
+            if (lists[0] && lists[1]) {
+                // 처음 시도한 서버(페이지 변수)가 안 됐으니 표지·회차도 실제로 받은 서버를 먼저 씀
+                const got = btLearnedHosts()[0];
+                this.vars = Object.assign({}, vars, extra.vars, got ? { inc_url1: got, inc_url2: got } : {});
+            }
+        }
         for (const [n, index] of [[0, 1], [1, 0]]) {
             const loaded = lists[n];
-            if (!loaded) throw new Error(`블랙툰 작품 데이터(webtoon_${index})를 불러오지 못했습니다 — ${why[index].join(" / ").substring(0, 300) || "데이터 주소를 찾지 못함"}`);
+            if (!loaded) {
+                const found = seen.length ? `페이지에 있는 서버: ${seen.map(h => h.split("/")[2]).join(", ").substring(0, 150)} — ` : "페이지에서 다른 서버를 찾지 못함 — ";
+                throw new Error(`블랙툰 작품 데이터(webtoon_${index})를 불러오지 못했습니다 — ${found}${why[index].join(" / ").substring(0, 200) || "데이터 주소를 찾지 못함"}`);
+            }
             for (const o of loaded) {
                 if (!o.x) continue;
                 items.push({
@@ -1185,6 +1233,44 @@ class DefaultExtension extends MProvider {
         this._catAt = now;
         this.saveCatalog(items, now);
         return items;
+    }
+
+    /** 페이지와 같은 사이트 스크립트(최대 4개)에 적힌 다른 서버 주소들 (작품 데이터 서버가 바뀌었을 때 후보) */
+    async dataHostsFromPage(html, pageUrl, vars, urls) {
+        const self = (this.base.split("/")[2] || "").toLowerCase();
+        const skip = /(?:^|\.)(?:google|googleapis|gstatic|googletagmanager|google-analytics|doubleclick|jsdelivr|cloudflare|cloudflareinsights|jquery|cdnjs|bootstrapcdn|fontawesome|kakao|naver|daum|facebook|twitter|telegram|youtube|w3|schema|speedwebgo)\.[a-z.]+$|^t\.me$/i;
+        const hosts = [];
+        const outVars = {};
+        const outUrls = [];
+        const scan = text => {
+            const re = /(?:https?:)?\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?=[\/"'?:)\s]|$)/gi;
+            let m;
+            while ((m = re.exec(text)) !== null) {
+                const h = m[1].toLowerCase();
+                if (h === self || skip.test(h) || /blacktoon\d*\./.test(h) || !/\.[a-z]{2,}$/.test(h)) continue;
+                const u = "https://" + h;
+                if (hosts.indexOf(u) < 0) hosts.push(u);
+            }
+            const w = /["'(]((?:https?:)?\/\/[^"'()\s]*?\/(?:webtoon_[01]|data\/webtoon\/webtoon_[01]_\d+)\.js[^"'()\s]*)["')]/g;
+            while ((m = w.exec(text)) !== null) {
+                const u = m[1].startsWith("//") ? "https:" + m[1] : m[1];
+                if (outUrls.indexOf(u) < 0) outUrls.push(u);
+            }
+        };
+        scan(html);
+        for (const k of ["inc_url2", "inc_url1", "inc_url3", "inc_url", "poster_js"]) if (vars[k]) scan(`"${vars[k]}/"`);
+        const own = urls.filter(u => (u.split("/")[2] || "").toLowerCase() === self && !/webtoon_[01]/.test(u)).slice(0, 4);
+        await Promise.all(own.map(async u => {
+            try {
+                const body = await this.get(u, pageUrl);
+                this.readVars(body, outVars);
+                scan(body);
+            } catch (e) {
+                // 무시
+            }
+        }));
+        for (const k of ["inc_url2", "inc_url1", "inc_url3", "inc_url"]) if (outVars[k]) scan(`"${outVars[k]}/"`);
+        return { hosts: hosts.slice(0, 10), vars: outVars, urls: outUrls };
     }
 
     posterHost() {
@@ -1265,7 +1351,7 @@ class DefaultExtension extends MProvider {
 
         const { vars, urls } = await this.pageScripts(html, pageUrl);
         const cands = urls.filter(u => u.split("?")[0].endsWith(`/data/toonlist/${id}.js`));
-        for (const h of [vars.inc_url1, vars.inc_url, vars.inc_url2].concat(BT_DATA_HOSTS, [this.base])) {
+        for (const h of [vars.inc_url1, vars.inc_url, vars.inc_url2].concat(btLearnedHosts(), BT_DATA_HOSTS, [this.base])) {
             if (h) cands.push(`${h.replace(/\/+$/, "")}/data/toonlist/${id}.js?v=${Math.random()}`);
         }
         let chapters = [];
