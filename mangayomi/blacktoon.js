@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.4.0",
+    "version": "0.4.1",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "blacktoon.js"
@@ -1276,6 +1276,15 @@ class DefaultExtension extends MProvider {
     }
 
     posterHost() {
+        // 2026-12-07: 상세 화면은 새로 띄운 확장이라 this.vars 가 비어 기본 서버로 표지 주소를 만들어 목록과 주소가 달라짐
+        // (옛 기본 서버가 없어져 회차가 뜨면서 표지가 빈 화면) → 목록을 받을 때 저장한 서버를 같이 씀
+        if (!this.vars) {
+            try {
+                this.vars = JSON.parse(new SharedPreferences().getString("cat_vars", "{}")) || {};
+            } catch (e) {
+                this.vars = {};
+            }
+        }
         const v = this.vars || {};
         const h = v.inc_url2 || v.inc_url1;
         return h ? h.replace(/\/+$/, "") + "/" : BT_POSTER;
