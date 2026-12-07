@@ -131,6 +131,12 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
                 return chain.proceed(req.newBuilder().url(req.url.newBuilder().host(found).build()).build())
             }
         }
+        // 2026-12-07: 옛 주소가 같은 뉴토끼의 다른 주소로 넘겨 주면(toki38 → toki39) 오류가 없어 주소 찾기가 안 돌고
+        // 계속 옛 주소에 머묾 → 넘겨 준 주소가 사이트 응답(5xx·451 아님)이면 그 주소를 바로 저장 (다음 요청부터 새 주소)
+        val finalHost = res.request.url.host.removePrefix("www.")
+        if (ours && !movedAway && finalHost != baseHost!!.removePrefix("www.") && res.code < 500 && res.code != 451) {
+            DomainGuard.saveAuto(sp, KEY_DOMAIN, "https://$finalHost")
+        }
         return res
     }
 
@@ -791,7 +797,7 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
             key = KEY_DOMAIN
             title = "도메인 주소"
             summary = "비워두면 자동으로 찾은 주소 사용. 직접 넣으면 바로 그 주소를 쓰고, 더 새 번호 주소가 확인되면 자동으로 바뀜 (기본: $DEFAULT)"
-            dialogTitle = "도메인 주소 (예: https://toki38.com)"
+            dialogTitle = "도메인 주소 (예: https://toki39.com)"
             setDefaultValue("")
             setOnPreferenceChangeListener { _, v ->
                 val s = (v as String).trim().trimEnd('/')
@@ -823,7 +829,7 @@ class TokiNovel : DiagSource("tokinovel"), ConfigurableSource {
         private const val KEY_THEME = "pref_theme"
         private const val KEY_GAP = "pref_paragraph_gap"
         private const val KEY_LINE = "pref_line_spacing"
-        private const val DEFAULT = "https://toki38.com" // 2026-12-06 sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 — 망가요미·주소 목록과 같게
+        private const val DEFAULT = "https://toki39.com" // 2026-12-07 toki38 이 toki39 로 넘겨 줌 · 2026-12-06 sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 — 망가요미·주소 목록과 같게
         private const val RENDER_HOST = "tokinovel-render.local"
         private const val PAGE_W = 1080
         private const val PAGE_H = 1800

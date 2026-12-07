@@ -3,14 +3,14 @@ const mangayomiSources = [
         "id": 1543270643,
         "name": "토끼 소설",
         "lang": "ko",
-        "baseUrl": "https://toki38.com",
+        "baseUrl": "https://toki39.com",
         "apiUrl": "",
         "iconUrl": "https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png",
         "typeSource": "single",
         "itemType": 2,
         "isNsfw": false,
         "hasCloudflare": false,
-        "version": "0.1.15",
+        "version": "0.1.16",
         "dateFormat": "",
         "dateFormatLocale": "",
         "pkgPath": "tokinovel.js"
@@ -27,13 +27,13 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
 // 사이트가 안 열리면(연결 실패·5xx·451·응답이 사이트가 아님) 주소 목록(domains.json) → 지금 주소가 넘겨 준 주소 → 안내 페이지의 주소 → 같은 이름 번호 +1~+3 중
 // 첫 화면 200 + "뉴토끼" 글자가 확인된 주소로 바꾸고 다시 받음. 검색창에 주소를 붙여 넣으면 확인 후 그 주소로(작품 주소면 그 작품).
 (function (P) {
-    const DEF = "https://toki38.com"; // 2026-12-06 사용자: sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 (toki36·37 도 toki38 로 넘겨 줌)
+    const DEF = "https://toki39.com"; // 2026-12-07 toki38 이 toki39 로 넘겨 줌 · 2026-12-06 사용자: sbxh9.com 주소 못 찾음(DNS), toki38 은 열림 (toki36·37 도 toki38 로 넘겨 줌)
     const CDN = "https://sbxh9.b-cdn.net";
     // 0.1.10: 마지막 목록을 어디서 받았는지 기록 → 필터 📡 줄 (추정으로 넣은 CDN·웹뷰 길이 실제로 쓰이는지 확인용)
     let WEB_USED = false;
     const host = (u) => String(u || "").replace(/^https?:\/\//, "");
     const mark = (label, v) => { save("toki_last_src", label + "|" + Date.now()); return v; };
-    const BACKUP = ["https://toki38.com", "https://newtoki1.org", "https://sbxh9.com"]; // 한 주소가 안 되면 바로 다음 주소로
+    const BACKUP = ["https://toki39.com", "https://newtoki1.org", "https://sbxh9.com"]; // 한 주소가 안 되면 바로 다음 주소로
     const LIST = "https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/main/domains.json";
     const GUIDE = "https://xn--vg1b79zgsf1sj.com/"; // 뉴토주소.com
     const HOST = /^https:\/\/(?:toki|sbxh|newtoki)\d+\.(?:com|org|net)$/;
@@ -84,7 +84,7 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     Object.defineProperty(P, "cdn", { configurable: true, get() { return false; } });
     P.getSourcePreferences = function () {
         return [
-            { key: "toki_domain", editTextPreference: { title: "사이트 주소", summary: "비워 두면 자동으로 찾은 주소(기본 toki38.com). toki·sbxh·newtoki 는 같은 뉴토끼라 어느 주소든 됨. 더 새 주소가 확인되면 자동으로 바뀜", value: "", dialogTitle: "사이트 주소", dialogMessage: "예: https://toki36.com (https:// 없어도 됨)" } },
+            { key: "toki_domain", editTextPreference: { title: "사이트 주소", summary: "비워 두면 자동으로 찾은 주소(기본 toki39.com). toki·sbxh·newtoki 는 같은 뉴토끼라 어느 주소든 됨. 더 새 주소가 확인되면 자동으로 바뀜", value: "", dialogTitle: "사이트 주소", dialogMessage: "예: https://toki36.com (https:// 없어도 됨)" } },
             { key: "toki_auto_on", switchPreferenceCompat: { title: "주소 자동 찾기", summary: "사이트가 안 열리면 주소 목록·안내 페이지(뉴토주소.com)·번호 주소 중 뉴토끼 화면이 확인된 주소로 바꿈. 기본 켬", value: true } },
         ];
     };
@@ -121,6 +121,18 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
             return [];
         }
     }
+    // 0.1.16 (2026-12-07, 사용자 "toki39 인데 38에 갇혀 있는 듯"): 옛 주소가 새 주소로 넘겨 주면(toki38 → toki39) 목록은 CDN·넘겨 주기로
+    // 계속 받아져 주소 찾기가 돌지 않음 → 1시간마다 주소 목록(domains.json, 감시 작업이 30분마다 확인)에 더 새 주소가 있으면 그 주소로.
+    // 사이트 첫 화면은 미리 열지 않음(0.1.15 Cloudflare 경고창). 새 주소가 안 열리면 원래처럼 예비 주소·주소 찾기가 고침.
+    async function follow(cur) {
+        if (!autoOn()) return;
+        if (Date.now() - (Number(pref("toki_listed_at")) || 0) < 3600000) return;
+        save("toki_listed_at", Date.now());
+        const l = await listed();
+        if (!l || l === cur || !newer(l, cur)) return;
+        save("toki_auto_domain", l);
+        if (manual()) save("toki_domain", l);
+    }
     let DISC_AT = 0;
     async function discover(cur) {
         if (Date.now() - DISC_AT < 60000) return "";
@@ -147,6 +159,7 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     // 0.1.8: 지금 주소가 안 되면(연결 실패·DNS·보안 확인·5xx) 웹뷰보다 먼저 다른 주소(sbxh9 → newtoki1.org → toki36)를 바로 시도
     const F = async function (path, json) {
         if (TRY) return await F0.call(this, path, json);
+        try { await follow(this.baseUrl); } catch (_) {}
         const cur = this.baseUrl;
         // 0.1.9 (사용자 "진행", 2026-11-13): 목록·작품·회차 목록은 먼저 CDN 중계(sbxh9.b-cdn.net — 통신사 DNS 막힘·보안 확인을 덜 탐, 다른 저장소 Toki 소설 기본값)로.
         // 본문은 지금처럼 사이트를 웹뷰로. CDN 이 안 되면 6시간 건너뜀.
@@ -243,6 +256,7 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     const G = P.getHtmlContent;
     P.getHtmlContent = async function (a, b) {
         NO_UA = true; // 본문 웹뷰에 고정 UA 를 넣지 않음 (웹뷰 자기 값 그대로)
+        try { await follow(this.baseUrl); } catch (_) {}
         try {
             try {
                 return await G.call(this, a, b);
