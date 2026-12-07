@@ -10,7 +10,7 @@ const mangayomiSources = [
         "itemType": 2,
         "isNsfw": false,
         "hasCloudflare": false,
-        "version": "0.1.16",
+        "version": "0.1.17",
         "dateFormat": "",
         "dateFormatLocale": "",
         "pkgPath": "tokinovel.js"
@@ -205,12 +205,15 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     // 고정 UA(Chrome/126) 로 보내면 웹뷰에서 인증해도 계속 확인 화면. UA 는 앱(웹뷰 UA)에 맡기고, 그래도 확인 화면이면 숨은 웹뷰로 통과(최대 15초).
     const CF = /cf-chl-|cf-turnstile|<title>Just a moment/i;
     // 0.1.4: 휴대폰 웹뷰의 진짜 User-Agent 를 저장해 목록·본문·표지·주소 확인 모두 같은 값으로 (서로 다른 값이면 통과 쿠키가 왔다 갔다 → 됐다 안 됐다)
-    const webUa = () => pref("toki_web_ua");
-    const uaHdr = () => (webUa() ? { "User-Agent": webUa() } : {});
+    // 0.1.17 (2026-12-07, 사용자 "목록이 뜨다가 로딩 걸리다가 보안 계속 뜨고" · 웹뷰는 들어가짐): 저장해 둔 웹뷰 UA 와 지금 웹뷰(통과 쿠키를 만든 쪽) UA 가
+    // 다르면 웹뷰에서 통과해도 확장 요청만 계속 보안 확인 → 보안 확인을 못 넘으면 다른 쪽(저장 UA ↔ UA 없이 = 앱 기본값)으로 한 번 더 보내고, 된 쪽을 기억(toki_ua_mode).
+    const appUa = () => pref("toki_ua_mode") === "app";
+    const webUa = () => (appUa() ? "" : pref("toki_web_ua"));
     let NO_UA = false;
     P.getHeaders = function (e) {
         const t = (e || this.baseUrl).replace(/\/+$/, "");
         const h = { Referer: t + "/" };
+        if (appUa()) return h; // 0.1.17: 앱 기본 UA 로 통과되는 휴대폰은 UA 를 넣지 않음
         if (!NO_UA || webUa()) h["User-Agent"] = webUa() || USER_AGENT;
         return h;
     };
@@ -297,8 +300,14 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     const diag = (stage, code, url, body) => ` [${stage} · HTTP ${code} · ${String(url).replace(/^https?:\/\//, "").split("?")[0].slice(0, 40)} · ${String(body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 50)}]`;
     const F0 = async function (path, json, noWeb) {
         const url = this.baseUrl + path;
-        const h = Object.assign({ Referer: this.baseUrl + "/" }, uaHdr());
-        if (json) h.Accept = "application/json";
+        const hdr = (alt) => {
+            const x = { Referer: this.baseUrl + "/" };
+            const ua = alt ? (appUa() ? pref("toki_web_ua") : "") : webUa();
+            if (ua) x["User-Agent"] = ua;
+            if (json) x.Accept = "application/json";
+            return x;
+        };
+        const h = hdr(false);
         let r;
         try {
             r = await this.client.get(url, h);
@@ -331,9 +340,23 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
             else {
                 // 그 사이 통과 쿠키가 저장됐을 수 있음 → 한 번 더
                 if (Date.now() - start < 25000) {
-                    const again = await this.client.get(url, h);
+                    const again = await this.client.get(url, hdr(false)); // 숨은 웹뷰가 UA 를 새로 저장했으면 그 값으로
                     code = Number(again.statusCode);
                     body = String(again.body || "");
+                }
+                // 0.1.17: 그래도 보안 확인이면 UA 를 바꿔 한 번 더(저장 UA ↔ 앱 기본값), 되면 그쪽을 기억
+                if (!good(body, json) && pref("toki_web_ua")) {
+                    try {
+                        const alt = await this.client.get(url, hdr(true));
+                        const b2 = String(alt.body || "");
+                        if (good(b2, json)) {
+                            save("toki_ua_mode", appUa() ? "" : "app");
+                            code = Number(alt.statusCode);
+                            body = b2;
+                        }
+                    } catch (_) {
+                        // 원래 오류로
+                    }
                 }
                 if (!good(body, json)) throw new Error("사이트 보안 확인(Cloudflare)을 통과하지 못했어요. 오른쪽 위 지구본(웹뷰)으로 사이트를 열어 확인을 마친 뒤 닫고 다시 불러와 주세요." + diag(json ? "목록·회차" : "작품 화면", code, url, body));
             }
