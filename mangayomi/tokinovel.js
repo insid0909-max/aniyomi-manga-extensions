@@ -10,7 +10,7 @@ const mangayomiSources = [
         "itemType": 2,
         "isNsfw": false,
         "hasCloudflare": false,
-        "version": "0.1.17",
+        "version": "0.1.18",
         "dateFormat": "",
         "dateFormatLocale": "",
         "pkgPath": "tokinovel.js"
@@ -207,7 +207,9 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
     // 0.1.4: 휴대폰 웹뷰의 진짜 User-Agent 를 저장해 목록·본문·표지·주소 확인 모두 같은 값으로 (서로 다른 값이면 통과 쿠키가 왔다 갔다 → 됐다 안 됐다)
     // 0.1.17 (2026-12-07, 사용자 "목록이 뜨다가 로딩 걸리다가 보안 계속 뜨고" · 웹뷰는 들어가짐): 저장해 둔 웹뷰 UA 와 지금 웹뷰(통과 쿠키를 만든 쪽) UA 가
     // 다르면 웹뷰에서 통과해도 확장 요청만 계속 보안 확인 → 보안 확인을 못 넘으면 다른 쪽(저장 UA ↔ UA 없이 = 앱 기본값)으로 한 번 더 보내고, 된 쪽을 기억(toki_ua_mode).
-    const appUa = () => pref("toki_ua_mode") === "app";
+    // 0.1.18 (사용자 "애니요미는 정상" · 망가요미는 Resolve challenge 뒤에도 목록 다음 쪽·회차 목록이 403): 다른 망가요미 소스처럼 기본은 UA 없이(앱 기본값 —
+    // Resolve challenge 웹뷰와 같은 값이라 통과 쿠키가 맞음). 그래도 막히면 저장한 웹뷰 UA 로 한 번 더, 그쪽이 되면 "web" 을 기억.
+    const appUa = () => pref("toki_ua_mode") !== "web";
     const webUa = () => (appUa() ? "" : pref("toki_web_ua"));
     let NO_UA = false;
     P.getHeaders = function (e) {
@@ -350,7 +352,7 @@ const USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, lik
                         const alt = await this.client.get(url, hdr(true));
                         const b2 = String(alt.body || "");
                         if (good(b2, json)) {
-                            save("toki_ua_mode", appUa() ? "" : "app");
+                            save("toki_ua_mode", appUa() ? "web" : "app");
                             code = Number(alt.statusCode);
                             body = b2;
                         }
