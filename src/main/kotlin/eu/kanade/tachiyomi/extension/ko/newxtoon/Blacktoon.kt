@@ -134,7 +134,7 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
     @Volatile
     private var imageHosts: List<String> = emptyList()
 
-    // 표지 서버 = 사이트의 inc_url2 / inc_url1 (현재 ttjsde.speedwebgo.com)
+    // 표지 서버 = 사이트의 inc_url2 / inc_url1 (config.js 값, 2026-12-07 gotubex.com)
     @Volatile
     private var posterHosts: List<String> = emptyList()
 
@@ -308,7 +308,8 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
             if (!res.isSuccessful) throw IOException("블랙툰 목록 요청 실패 HTTP ${res.code}")
             (res.body?.string() ?: "") to res.request.url.toString()
         }
-        val scripts = pageScripts(html, pageUrl, withConfig = false) { fetchScript(it, pageUrl) }
+        // 페이지 안 변수는 옛 값일 수 있어 config.js 로 덮어씀 (사이트도 그렇게 씀, 2026-12-07)
+        val scripts = pageScripts(html, pageUrl) { fetchScript(it, pageUrl) }
         rememberImageHosts(scripts.variables)
         val byIndex = scripts.urls.mapNotNull { url ->
             val m = CATALOG_PATH.matchEntire(url.encodedPath) ?: return@mapNotNull null
@@ -578,7 +579,7 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         val mangaId = response.request.url.pathSegments.last().removeSuffix(".html")
         if (mangaId.toLongOrNull() == null) throw IOException("잘못된 작품 주소")
         val html = response.body?.string().orEmpty()
-        val page = pageScripts(html, pageUrl, withConfig = false) { fetchScript(it, pageUrl) }
+        val page = pageScripts(html, pageUrl) { fetchScript(it, pageUrl) }
         val found = page.urls.filter { it.encodedPath == "/data/toonlist/$mangaId.js" }.map { it.toString() }
         // 페이지에서 주소를 못 찾았을 때: 설정(config.js)의 inc_url / 알려진 데이터 서버 / 사이트 순으로 시도
         val siteRoot = pageUrl.toHttpUrl().newBuilder().encodedPath("/").query(null).fragment(null)
@@ -800,10 +801,11 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         // 공지의 "현재 도메인"(번호 없는 주소, 지금 번호 주소로 넘겨 줌)
         private const val ALIAS_URL = "http://blacktoon.cc/"
 
-        private const val CDN_URL = "https://aa3cc9.speedwebgo.com/"
-        private const val POSTER_URL = "https://ttjsde.speedwebgo.com/"
+        // 2026-12-07: 사이트 화면엔 옛 서버(speedwebgo, 없어짐)가 적혀 있고 /data/config.js 가 새 서버(gotubex)로 덮어씀
+        private const val CDN_URL = "https://cdn231.gotubex.com/"
+        private const val POSTER_URL = "https://cdn231.gotubex.com/"
         private const val COVER_MARK = "bt="
-        private val DATA_HOSTS = listOf("https://jsc.speedwebgo.com", "https://ttjsde.speedwebgo.com")
+        private val DATA_HOSTS = listOf("https://bjst.gotubex.com", "https://djs.gotubex.com")
         private const val KEY_DATA_HOST = "pref_data_host"
         private val HOST_IN_TEXT = Regex("""(?:https?:)?//([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?=[/"'?:)\s]|$)""", RegexOption.IGNORE_CASE)
         private val CATALOG_IN_TEXT = Regex("""["'(]((?:https?:)?//[^"'()\s]*?/(?:webtoon_[01]|data/webtoon/webtoon_[01]_\d+)\.js[^"'()\s]*)["')]""")
