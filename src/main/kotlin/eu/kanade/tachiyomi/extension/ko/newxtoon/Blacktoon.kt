@@ -182,7 +182,7 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
     private fun hostNumber(host: String): Int =
         Regex("blacktoon(\\d+)").find(host)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-    /** 공식 주소 안내(공지 페이지·blacktoonurl.net)에서 최신 주소 확인, 실패하면 현재 번호 다음 30개 중 열리는 주소 (큰 번호 우선) */
+    /** 공식 주소 안내(공지 페이지·blacktoonurl.net)에서 최신 주소 확인, 실패하면 현재 번호 다음 30개 → 120개까지 중 열리는 주소 (큰 번호 우선) */
     private fun discoverDomain(currentHost: String): String? = synchronized(discoverLock) {
         val now = System.currentTimeMillis()
         if (now - lastDiscover < 60_000) return null
@@ -218,19 +218,22 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         }
         fetch(ALIAS_URL)?.let { (fh, body) -> if (HOST_REGEX.matches(fh) && fh != currentHost && body.contains("webtoon_")) return fh }
 
-        // 2) 번호 주소 순회
+        // 2) 번호 주소 순회: 다음 30개 → 없으면 31~120 을 30개씩 (번호가 크게 뛰는 일이 있음: 512 → 570, 2026-12-07)
         val start = hostNumber(currentHost).coerceAtLeast(1)
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(10)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(15)
         try {
-            val futures = (start - 2..start + 30).filter { it > 0 }.map { "blacktoon$it.com" }
-                .filter { it != currentHost }
-                .map { host ->
-                    pool.submit<String?> {
-                        val hit = fetch("https://$host/") ?: return@submit null
-                        if (HOST_REGEX.matches(hit.first) && hit.second.contains("webtoon_")) hit.first else null
+            for ((a, b) in listOf(-2 to 30, 31 to 60, 61 to 90, 91 to 120)) {
+                val futures = (start + a..start + b).filter { it > 0 }.map { "blacktoon$it.com" }
+                    .filter { it != currentHost }
+                    .map { host ->
+                        pool.submit<String?> {
+                            val hit = fetch("https://$host/") ?: return@submit null
+                            if (HOST_REGEX.matches(hit.first) && hit.second.contains("webtoon_")) hit.first else null
+                        }
                     }
-                }
-            futures.mapNotNull { it.get() }.maxByOrNull { hostNumber(it) }
+                futures.mapNotNull { it.get() }.maxByOrNull { hostNumber(it) }?.let { return it }
+            }
+            null
         } finally {
             pool.shutdown()
         }
@@ -726,7 +729,7 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         private const val KEY_DOMAIN = "pref_domain_key"
         private const val KEY_AUTO = "pref_auto_domain"
         private const val KEY_UA = "pref_user_agent"
-        private const val DEFAULT = "https://blacktoon512.com"
+        private const val DEFAULT = "https://blacktoon570.com"
 
         // 공식 주소 안내: 공지 페이지(사용자가 알려 줌, 2026-10-31, "현재 도메인"·바로가기 링크), 블랙툰URL(blacktoonurl.net → blacktoongo.com)
         private val GUIDE_URLS = listOf("https://notice.blacktoongo.com/", "https://blacktoongo.com/", "https://blacktoonurl.net/")
