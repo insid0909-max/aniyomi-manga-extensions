@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.3.99",
+    "version": "0.4.0",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "blacktoon.js"
@@ -28,9 +28,10 @@ const BT_GUIDES = ["https://notice.blacktoongo.com/", "https://blacktoongo.com/"
 // 사이트가 전체 작품 목록을 webtoon_0.js / webtoon_1.js 로 내려주므로 받아서 정렬/검색/필터
 const BT_PAGE = 24;
 const BT_CACHE_MS = 30 * 60 * 1000; // 전체 작품 목록 저장 시간
-const BT_POSTER = "https://ttjsde.speedwebgo.com/";
-const BT_CDN = "https://aa3cc9.speedwebgo.com/";
-const BT_DATA_HOSTS = ["https://ttjsde.speedwebgo.com", "https://jsc.speedwebgo.com"];
+// 2026-12-07: 사이트 화면엔 옛 서버(speedwebgo, 없어짐)가 적혀 있고 /data/config.js 가 새 서버(gotubex)로 덮어씀 → 기본값도 새 서버
+const BT_POSTER = "https://cdn231.gotubex.com/";
+const BT_CDN = "https://cdn231.gotubex.com/";
+const BT_DATA_HOSTS = ["https://bjst.gotubex.com", "https://djs.gotubex.com"];
 // 데이터 서버가 바뀌었을 때 페이지에서 찾아 실제로 작품 데이터를 받은 서버 (다음부터 먼저 시도)
 function btLearnedHosts() {
     try {
@@ -1153,8 +1154,9 @@ class DefaultExtension extends MProvider {
             return saved;
         }
         const pageUrl = this.base + "/";
-        const html = await this.get(pageUrl);
-        const { vars, urls } = await this.pageScripts(html, pageUrl);
+        // 페이지 안 변수는 옛 값일 수 있어 config.js 로 덮어씀 (사이트도 그렇게 씀)
+        const [html, config] = await Promise.all([this.get(pageUrl), this.configJs(pageUrl)]);
+        const { vars, urls } = await this.pageScripts(html, pageUrl, config);
         this.vars = vars;
         const items = [];
         // 연재(1) / 완결(0) 데이터를 동시에 받음
@@ -1328,7 +1330,7 @@ class DefaultExtension extends MProvider {
     async getDetail(url) {
         const id = String(url).replace(/\D+/g, "") || url;
         const pageUrl = `${this.base}/webtoon/${id}.html`;
-        const html = await this.get(pageUrl);
+        const [html, config] = await Promise.all([this.get(pageUrl), this.configJs(pageUrl)]);
         const doc = new Document(html);
 
         // 전체 목록은 크므로 새로 받지 않음 (이미 받아 둔 경우에만 사용)
@@ -1349,7 +1351,7 @@ class DefaultExtension extends MProvider {
             ? [BT_PLATFORMS[meta.platform], BT_DAYS[meta.day]].concat(meta.tags.map(t => BT_TAGS[t])).filter(x => x)
             : doc.select("span.badge-light").map(e => e.text.trim()).filter(x => x);
 
-        const { vars, urls } = await this.pageScripts(html, pageUrl);
+        const { vars, urls } = await this.pageScripts(html, pageUrl, config);
         const cands = urls.filter(u => u.split("?")[0].endsWith(`/data/toonlist/${id}.js`));
         for (const h of [vars.inc_url1, vars.inc_url, vars.inc_url2].concat(btLearnedHosts(), BT_DATA_HOSTS, [this.base])) {
             if (h) cands.push(`${h.replace(/\/+$/, "")}/data/toonlist/${id}.js?v=${Math.random()}`);
