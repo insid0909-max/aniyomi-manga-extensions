@@ -315,42 +315,105 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
             (m.groups[1] ?: m.groups[2])!!.value.toInt() to url
         }.groupBy({ it.first }, { it.second })
 
-        // 연재(1) / 완결(0) 데이터를 동시에 받음
-        fun load(index: Int): List<Series> {
-            val urls = byIndex[index].orEmpty()
-                .sortedBy { it.encodedPath.startsWith("/data/webtoon/") }
-                .map { it.toString() }
-                .distinct()
+        val siteRoot = pageUrl.toHttpUrl().newBuilder().encodedPath("/").query(null).fragment(null)
+            .build().toString().trimEnd('/')
+        val varHosts = listOf(scripts.variables["inc_url2"], scripts.variables["inc_url1"])
+            .mapNotNull { it?.trim()?.trimEnd('/')?.takeIf { h -> h.startsWith("http") } }
+
+        // 연재(1) / 완결(0) 데이터를 동시에 받음 (hosts: 페이지에 주소가 없을 때 시도할 서버)
+        fun load(index: Int, hosts: List<String>, extraUrls: List<String> = emptyList()): List<Series> {
+            val urls = (
+                byIndex[index].orEmpty()
+                    .sortedBy { it.encodedPath.startsWith("/data/webtoon/") }
+                    .map { it.toString() } +
+                    extraUrls.filter { CATALOG_PATH.matches(it.toHttpUrlOrNull()?.encodedPath ?: "") && it.contains("webtoon_$index") } +
+                    hosts.map { "$it/webtoon_$index.js" }
+                ).distinct()
             if (urls.isEmpty()) throw IOException("블랙툰 작품 데이터(webtoon_$index)를 찾을 수 없습니다")
-            var items: List<Series>? = null
             var failure: Exception? = null
             for (url in urls) {
                 try {
                     val m = CATALOG_PAYLOAD.matchEntire(fetchScript(url, pageUrl))
                         ?: throw IOException("작품 데이터 형식이 다릅니다")
                     if (m.groupValues[1].toInt() != index) throw IOException("작품 데이터 번호가 다릅니다")
-                    items = parseSeries(JSONArray(m.groupValues[2]), index)
+                    val items = parseSeries(JSONArray(m.groupValues[2]), index)
                         .also { if (it.isEmpty()) throw IOException("작품 데이터가 비어 있습니다") }
-                    break
+                    if (url !in byIndex[index].orEmpty().map { it.toString() }) {
+                        url.toHttpUrlOrNull()?.let { u -> sp.edit().putString(KEY_DATA_HOST, "https://${u.host}").apply() }
+                    }
+                    return items
                 } catch (e: Exception) {
-                    failure = e
+                    failure = IOException("${url.toHttpUrlOrNull()?.host}: ${e.message}", e)
                 }
             }
-            return items ?: throw IOException("블랙툰 작품 데이터 로드 실패", failure)
+            throw IOException("블랙툰 작품 데이터(webtoon_$index) 로드 실패", failure)
         }
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-        try {
-            val jobs = listOf(1, 0).map { index -> pool.submit<List<Series>> { load(index) } }
-            return jobs.flatMap {
+
+        fun loadBoth(hosts: List<String>, extraUrls: List<String> = emptyList()): List<Series> {
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+            try {
+                val jobs = listOf(1, 0).map { index -> pool.submit<List<Series>> { load(index, hosts, extraUrls) } }
+                return jobs.flatMap {
+                    try {
+                        it.get()
+                    } catch (e: java.util.concurrent.ExecutionException) {
+                        throw (e.cause as? Exception) ?: e
+                    }
+                }
+            } finally {
+                pool.shutdown()
+            }
+        }
+
+        val first = (varHosts + learnedDataHosts() + DATA_HOSTS).distinct()
+        return try {
+            loadBoth(first)
+        } catch (e: Exception) {
+            // 데이터 서버가 바뀌면(speedwebgo.com 하위 주소가 없어짐, 2026-12-07) 페이지·같은 사이트 스크립트에 적힌 다른 서버에서 찾아봄
+            val (found, foundUrls) = dataHostsFromPage(html, scripts.document, pageUrl)
+            val retry = (found + "$siteRoot/data").filter { it !in first }
+            try {
+                loadBoth(retry, foundUrls).also {
+                    learnedDataHosts().firstOrNull()?.let { h -> posterHosts = listOf("$h/") }
+                }
+            } catch (e2: Exception) {
+                val seen = if (found.isEmpty()) "페이지에서 다른 서버를 찾지 못함" else "페이지에 있는 서버: " + found.joinToString(", ") { it.removePrefix("https://") }.take(150)
+                throw IOException("$seen — ${e.message}: ${e.cause?.message ?: ""}".take(400), e)
+            }
+        }
+    }
+
+    private fun learnedDataHosts(): List<String> =
+        sp.getString(KEY_DATA_HOST, "").orEmpty().takeIf { Regex("^https://[A-Za-z0-9.-]+$").matches(it) }?.let { listOf(it) } ?: emptyList()
+
+    /** 페이지와 같은 사이트 스크립트(최대 4개)에 적힌 다른 서버 주소들 (작품 데이터 서버가 바뀌었을 때 후보) */
+    private fun dataHostsFromPage(html: String, document: Document, pageUrl: String): Pair<List<String>, List<String>> {
+        val self = pageUrl.toHttpUrl().host.lowercase(Locale.ROOT)
+        val hosts = LinkedHashSet<String>()
+        val urls = LinkedHashSet<String>()
+        fun scan(text: String) {
+            HOST_IN_TEXT.findAll(text).forEach { m ->
+                val h = m.groupValues[1].lowercase(Locale.ROOT)
+                if (h != self && !SKIP_HOSTS.containsMatchIn(h) && !h.contains(Regex("blacktoon\\d*\\.")) && Regex("\\.[a-z]{2,}$").containsMatchIn(h)) hosts.add("https://$h")
+            }
+            CATALOG_IN_TEXT.findAll(text).forEach { m -> urls.add(m.groupValues[1].let { if (it.startsWith("//")) "https:$it" else it }) }
+        }
+        scan(html)
+        document.select("script[src]").map { it.absUrl("src") }
+            .filter { it.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT) == self && !it.contains(Regex("webtoon_[01]")) }
+            .distinct().take(4)
+            .forEach { u ->
                 try {
-                    it.get()
-                } catch (e: java.util.concurrent.ExecutionException) {
-                    throw (e.cause as? Exception) ?: e
+                    val body = fetchScript(u, pageUrl)
+                    val v = HashMap<String, String>()
+                    readVariables(body, v)
+                    scan(body)
+                    listOf("inc_url2", "inc_url1", "inc_url").mapNotNull { v[it] }.forEach { scan("\"$it/\"") }
+                } catch (e: Exception) {
+                    // 무시
                 }
             }
-        } finally {
-            pool.shutdown()
-        }
+        return hosts.take(10) to urls.toList()
     }
 
     private fun parseSeries(arr: JSONArray, index: Int): List<Series> = (0 until arr.length()).mapNotNull { i ->
@@ -520,7 +583,7 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         // 페이지에서 주소를 못 찾았을 때: 설정(config.js)의 inc_url / 알려진 데이터 서버 / 사이트 순으로 시도
         val siteRoot = pageUrl.toHttpUrl().newBuilder().encodedPath("/").query(null).fragment(null)
             .build().toString().trimEnd('/')
-        val fallback = (listOf(page.variables["inc_url1"], page.variables["inc_url"], page.variables["inc_url2"]) + DATA_HOSTS + siteRoot)
+        val fallback = (listOf(page.variables["inc_url1"], page.variables["inc_url"], page.variables["inc_url2"]) + learnedDataHosts() + DATA_HOSTS + siteRoot)
             .mapNotNull { it?.trim()?.trimEnd('/')?.takeIf { b -> b.startsWith("http") } }
             .map { "$it/data/toonlist/$mangaId.js?v=${Math.random()}" }
         val scripts = (found + fallback).distinctBy { it.substringBefore('?') }
@@ -741,6 +804,13 @@ class Blacktoon : DiagSource("blacktoon"), ConfigurableSource {
         private const val POSTER_URL = "https://ttjsde.speedwebgo.com/"
         private const val COVER_MARK = "bt="
         private val DATA_HOSTS = listOf("https://jsc.speedwebgo.com", "https://ttjsde.speedwebgo.com")
+        private const val KEY_DATA_HOST = "pref_data_host"
+        private val HOST_IN_TEXT = Regex("""(?:https?:)?//([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?=[/"'?:)\s]|$)""", RegexOption.IGNORE_CASE)
+        private val CATALOG_IN_TEXT = Regex("""["'(]((?:https?:)?//[^"'()\s]*?/(?:webtoon_[01]|data/webtoon/webtoon_[01]_\d+)\.js[^"'()\s]*)["')]""")
+        private val SKIP_HOSTS = Regex(
+            """(?:^|\.)(?:google|googleapis|gstatic|googletagmanager|google-analytics|doubleclick|jsdelivr|cloudflare|cloudflareinsights|jquery|cdnjs|bootstrapcdn|fontawesome|kakao|naver|daum|facebook|twitter|telegram|youtube|w3|schema|speedwebgo)\.[a-z.]+$|^t\.me$""",
+            RegexOption.IGNORE_CASE,
+        )
         private const val USER_AGENT =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
         private const val PAGE_SIZE = 24
