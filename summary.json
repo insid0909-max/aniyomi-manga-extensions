@@ -1,19 +1,19 @@
 {
  "changedFiles": [
-  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
-  "mangayomi/goraetoon.js",
+  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
+  "mangayomi/goodtoon.js",
   "changelog.json",
   "업데이트내역.md",
   "애니요미업데이트내역.md"
  ],
  "domainChanges": [
   {
-   "name": "고래툰",
-   "from": "https://006.grtoon.com",
-   "to": "https://007.grtoon.com",
+   "name": "굿툰",
+   "from": "https://www.goodtoon014.com",
+   "to": "https://www.goodtoon015.com",
    "files": [
-    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
-    "mangayomi/goraetoon.js",
+    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
+    "mangayomi/goodtoon.js",
     "changelog.json",
     "업데이트내역.md",
     "애니요미업데이트내역.md"
