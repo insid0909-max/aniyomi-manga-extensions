@@ -1,24 +1,5 @@
 {
- "changedFiles": [
-  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Blacktoon.kt",
-  "mangayomi/blacktoon.js",
-  "changelog.json",
-  "업데이트내역.md",
-  "애니요미업데이트내역.md"
- ],
- "domainChanges": [
-  {
-   "name": "블랙툰",
-   "from": "https://blacktoon570.com",
-   "to": "https://blacktoon571.com",
-   "files": [
-    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Blacktoon.kt",
-    "mangayomi/blacktoon.js",
-    "changelog.json",
-    "업데이트내역.md",
-    "애니요미업데이트내역.md"
-   ]
-  }
- ],
+ "changedFiles": [],
+ "domainChanges": [],
  "notes": []
 }
