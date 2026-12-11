@@ -1,4 +1,4 @@
-const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon183.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.60","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
+const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon183.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.61","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
 const MT_WV_PENDING = {};
 const MT_COVERS = {};
 function mtListScript(page,query,options){return '('+function(page,query,options){
@@ -326,7 +326,9 @@ function mtPref(k){try{const v=new SharedPreferences().get(k);return v==null?'':
 function mtAutoOn(){const v=mtPref('mt_auto_on');return !(v==='false');}
 function mtManual(){let v=mtPref('mt_domain').trim().replace(/\/+$/,'').toLowerCase();if(v&&!/^https?:\/\//.test(v))v='https://'+v;v=v.replace(/^http:/,'https:');return MT_ORIGIN_RE.test(v)?v:'';}
 let MT_TRY='';
+// 0.1.61 (2026-12-11): 저장된 자동 주소(예: 179)가 기본 주소(183)보다 옛 번호여도 자동 주소를 써서, 옛 주소의 넘김을 거치다 Cloudflare 403 이 뜸(사용자 화면) → 기본 주소가 더 큰 번호면 기본 주소로 (애니요미 DomainGuard newerDefault 와 같게)
 function mtBase11(){if(MT_TRY)return MT_TRY;const manual=mtManual(),on=mtAutoOn();let auto=MT_ORIGIN11||mtKv('mt_origin11');if(!MT_ORIGIN_RE.test(auto))auto='';
+    if(on&&mtNum(MT_DEFAULT)>mtNum(auto))auto=MT_DEFAULT;
     if(manual){if(on&&auto&&mtNum(auto)>mtNum(manual)){try{new SharedPreferences().setString('mt_domain',auto);}catch(_){}return auto;}return manual;}
     return on&&auto?auto:MT_DEFAULT;}
 function mtRemember11(origin){const s=String(origin||'').toLowerCase();if(!MT_ORIGIN_RE.test(s))return;const manual=mtManual();if(manual&&mtNum(s)<mtNum(manual))return;MT_ORIGIN11=s;try{new SharedPreferences().setString('mt_origin11',s);}catch(_){}}
