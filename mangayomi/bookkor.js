@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.80",
+    "version": "0.1.81",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -43,14 +43,44 @@ const TAB_RULE_OPTIONS = [
 ];
 
 // ---------- 접속 속도 제한 · 주소로 바로 열기 ----------
-// 사이트로 가는 요청 사이에 최소 간격 (한꺼번에 많이 요청하면 사이트가 403으로 막음). 그림 요청은 제외
-let lastSiteRequest = 0;
+// 사이트로 가는 요청 사이에 최소 간격 (한꺼번에 많이 요청하면 사이트가 403·사람 확인 화면으로 막음). 그림 요청은 제외
+// 2026-12-20: 350ms → 1초, 사람 확인 화면이 뜬 뒤 10분은 2.5초. 동시에 여러 요청이 와도 차례로 줄 세움
+const SITE_GAP = 1000;
+const SITE_GAP_SLOW = 2500;
+let siteNext = 0;
 async function siteWait(url) {
     const m = /^https?:\/\/([^/?#]+)([^?#]*)/.exec(String(url || ""));
     if (!m || !AUTO_HOST.test(m[1]) || /\.(?:jpe?g|png|webp|gif|avif|bmp)$/i.test(m[2])) return;
-    const wait = lastSiteRequest + 350 - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastSiteRequest = Date.now();
+    humanGuard();
+    const gap = Date.now() - humanAt() < 10 * 60 * 1000 ? SITE_GAP_SLOW : SITE_GAP;
+    const now = Date.now();
+    const at = Math.max(now, siteNext);
+    siteNext = at + gap;
+    if (at > now) await new Promise((r) => setTimeout(r, at - now));
+}
+
+// ---------- 사이트 사람 확인 화면 (2026-12-20) ----------
+// 북코는 요청이 많으면 정상 응답(200)으로 "확인 중" 화면(그림 고르기)을 줌 → 엉뚱한 오류 대신 웹뷰에서 통과하라고 알림.
+// 확장이 그림을 대신 고르지는 않음(사이트가 자동 접근을 막는 장치). 뜬 직후 10초는 요청을 더 보내지 않음
+const HUMAN_MSG = "🛡 북코가 사람 확인 화면(그림 고르기)을 띄웠어요. 오른쪽 위 지구본(웹뷰)으로 열어 그림을 골라 통과한 뒤, 몇 초 있다가 다시 시도해 주세요.";
+function isHumanCheck(body) {
+    const b = String(body || "").substring(0, 20000);
+    return /<title>\s*확인 중\s*<\/title>/.test(b) && /자동 수집 프로그램|Automated access/i.test(b) && b.indexOf('data-page="app"') < 0;
+}
+function humanAt() {
+    try {
+        return Number(new SharedPreferences().getString("human_at", "0")) || 0;
+    } catch (e) {
+        return 0;
+    }
+}
+function humanSeen() {
+    try {
+        new SharedPreferences().setString("human_at", String(Date.now()));
+    } catch (e) {}
+}
+function humanGuard() {
+    if (Date.now() - humanAt() < 10 * 1000) throw new Error(HUMAN_MSG);
 }
 
 // 검색창에 사이트 작품(또는 회차) 주소를 붙여 넣으면 그 작품을 바로 보여 줌 (주소 번호가 달라도 됨)
@@ -521,6 +551,10 @@ class DefaultExtension extends MProvider {
         let notice = null;
         try {
             const res = await this.client.get(url, headers || {});
+            if (res && res.statusCode === 200 && isHumanCheck(res.body)) {
+                humanSeen();
+                throw new Error(HUMAN_MSG);
+            }
             // 자동으로 찾은 주소가 막히면(403) 자동 주소를 지우고 기본 주소로 다시 요청
             if (ours && res.statusCode === 403 && base !== this.source.baseUrl && !this.cleanUrl(new SharedPreferences().get("domain"))) {
                 new SharedPreferences().setString("auto_domain", "");
@@ -540,7 +574,7 @@ class DefaultExtension extends MProvider {
             if (!notice && (!ours || !(res.statusCode >= 500 || res.statusCode === 451))) return res;
             failed = res;
         } catch (e) {
-            if (!ours) throw e;
+            if (!ours || String((e && e.message) || e).indexOf(HUMAN_MSG) >= 0) throw e;
             error = e;
         }
         const found = notice || await this.discover(base);
@@ -805,6 +839,10 @@ class DefaultExtension extends MProvider {
         if (!html && d.props.bodyTicket) {
             const got = await this.bodyViaWebview(this.base + this.path(url));
             if (got === "__NOWV__") throw new Error("이 앱(실행 환경)에서는 웹뷰를 쓸 수 없어 본문을 받지 못했어요 [본문 · 웹뷰 없음]");
+            if (got === "__HUMAN__") {
+                humanSeen();
+                throw new Error(HUMAN_MSG);
+            }
             if (got === "__NONE__") throw new Error("사이트에 아직 이 회차 본문이 없어요(사이트 표시: 본문 미확보). 잠시 뒤 다시 열어 주세요");
             if (!got) throw new Error("본문을 받지 못했어요(웹뷰 시간 초과). 오른쪽 위 지구본(웹뷰)으로 이 회차를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰]");
             return `<h2>${ep.title || name || ""}</h2>` + got;
@@ -822,6 +860,7 @@ class DefaultExtension extends MProvider {
             "var a=document.querySelector('article.novel-reader');" +
             "if(a&&(a.innerText||'').trim().length>0){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse',a.innerHTML);return;}" +
             "if(document.body&&/본문 미확보/.test(document.body.innerText||'')&&n>10){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse','__NONE__');return;}" +
+            "if(/^\\s*확인 중\\s*$/.test(document.title||'')&&document.getElementById('bx')){clearInterval(t);window.flutter_inappwebview.callHandler('setResponse','__HUMAN__');return;}" +
             "if(n>80)clearInterval(t);},300);})();";
         try {
             const r = await Promise.race([

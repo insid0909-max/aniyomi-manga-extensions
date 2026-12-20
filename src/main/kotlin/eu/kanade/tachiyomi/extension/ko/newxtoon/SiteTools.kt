@@ -22,6 +22,8 @@ internal class SiteRateLimit(
     private val hostRegex: Regex,
     private val minGapMs: Long = 350L,
     private val skipPath: Regex? = null,
+    // 상황에 따라 더 늦출 간격(ms) — 북코: 사람 확인 화면이 뜬 뒤 잠시 느리게 (2026-12-20)
+    private val extraGapMs: () -> Long = { 0L },
 ) : Interceptor {
     private var last = 0L
 
@@ -30,7 +32,7 @@ internal class SiteRateLimit(
         val skip = skipPath?.matches(req.url.encodedPath) == true
         if (!skip && hostRegex.matches(req.url.host) && !IMAGE_PATH.containsMatchIn(req.url.encodedPath)) {
             synchronized(this) {
-                val wait = last + minGapMs - System.currentTimeMillis()
+                val wait = last + minGapMs + extraGapMs() - System.currentTimeMillis()
                 if (wait > 0) Thread.sleep(wait)
                 last = System.currentTimeMillis()
             }
