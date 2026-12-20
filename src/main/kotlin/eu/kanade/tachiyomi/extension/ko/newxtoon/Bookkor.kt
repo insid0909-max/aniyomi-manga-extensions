@@ -106,10 +106,47 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
         // 맨 바깥: 오류를 쉬운 말로, 그다음: 실패한 그림 한 번 더 받기
         .apply { interceptors().add(0, FriendlyErrors) }
         .apply { interceptors().add(1, ImageRetry) }
-        .addInterceptor(SiteRateLimit(HOST_REGEX))
+        // 2026-12-20: 요청 간격 350ms → 1초, 사람 확인 화면이 뜬 뒤 10분은 2.5초
+        .addInterceptor(SiteRateLimit(HOST_REGEX, 1000L, extraGapMs = { if (HumanCheck.recent()) 1500L else 0L }))
         .addInterceptor { chain -> renderIntercept(chain) ?: domainIntercept(chain) }
         .addInterceptor(NoticeFollow(HOST_REGEX, "data-page="))
+        .addInterceptor(HumanCheck)
         .build()
+
+    /**
+     * 사이트 사람 확인 화면 (2026-12-20): 북코는 요청이 많으면 정상 응답(200)으로 "확인 중" 화면(그림 고르기)을 줌
+     * → "페이지 데이터를 찾을 수 없습니다" 대신 웹뷰에서 통과하라고 알림. 그림을 대신 고르지는 않음.
+     * 뜬 직후 10초는 요청을 더 보내지 않음.
+     */
+    private object HumanCheck : okhttp3.Interceptor {
+        @Volatile private var seenAt = 0L
+
+        fun recent(): Boolean = System.currentTimeMillis() - seenAt < 10 * 60 * 1000L
+
+        fun seen() {
+            seenAt = System.currentTimeMillis()
+        }
+
+        override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
+            val req = chain.request()
+            if (!HOST_REGEX.matches(req.url.host) || IMAGE.containsMatchIn(req.url.encodedPath)) return chain.proceed(req)
+            if (System.currentTimeMillis() - seenAt < 10 * 1000L) throw java.io.IOException(HUMAN_MSG)
+            val res = chain.proceed(req)
+            if (res.code == 200 && isHumanPage(res.peekBody(20_000L).string())) {
+                res.close()
+                seen()
+                throw java.io.IOException(HUMAN_MSG)
+            }
+            return res
+        }
+
+        fun isHumanPage(body: String): Boolean = HUMAN_TITLE.containsMatchIn(body) &&
+            (body.contains("자동 수집 프로그램") || body.contains("Automated access", ignoreCase = true)) &&
+            !body.contains("data-page=\"app\"")
+
+        private val IMAGE = Regex("""\.(?:jpe?g|png|webp|gif|avif|bmp)$""", RegexOption.IGNORE_CASE)
+        private val HUMAN_TITLE = Regex("""<title>\s*확인 중\s*</title>""")
+    }
 
     // ---------- 주소 자동 찾기 ----------
     private fun domainIntercept(chain: okhttp3.Interceptor.Chain): Response {
@@ -504,6 +541,10 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
         if (raw.isEmpty() && props.optString("bodyTicket").isNotEmpty()) {
             val got = readBodyWithWebView(baseUrl + chapterPath)
                 ?: throw Exception("본문을 받지 못했어요(웹뷰 시간 초과). 메뉴 → WebView 로 이 회차를 한 번 연 뒤 다시 시도해 주세요 [본문 · 웹뷰]")
+            if (got == "__HUMAN__") {
+                HumanCheck.seen()
+                throw Exception(HUMAN_MSG)
+            }
             if (got == "__NONE__") throw Exception("사이트에 아직 이 회차 본문이 없어요(사이트 표시: 본문 미확보). 잠시 뒤 다시 열어 주세요")
             raw = got
             fromWeb = true
@@ -709,7 +750,9 @@ class Bookkor : DiagSource("bookkor"), ConfigurableSource {
             "var a=document.querySelector('article.novel-reader');" +
             "if(a&&(a.innerText||'').trim().length>0){clearInterval(t);BkBridge.setResponse(a.innerHTML);return;}" +
             "if(document.body&&/본문 미확보/.test(document.body.innerText||'')&&n>10){clearInterval(t);BkBridge.setResponse('__NONE__');return;}" +
+            "if(/^\\s*확인 중\\s*$/.test(document.title||'')&&document.getElementById('bx')){clearInterval(t);BkBridge.setResponse('__HUMAN__');return;}" +
             "if(n>80)clearInterval(t);},300);})();"
+        private const val HUMAN_MSG = "🛡 북코가 사람 확인 화면(그림 고르기)을 띄웠어요. 메뉴 → WebView 로 열어 그림을 골라 통과한 뒤, 몇 초 있다가 다시 시도해 주세요."
         private const val KEY_DOMAIN = "pref_domain_key"
         private const val KEY_AUTO = "pref_auto_domain"
         private const val KEY_UA = "pref_user_agent"
