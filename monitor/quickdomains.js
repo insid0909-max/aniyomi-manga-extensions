@@ -8,6 +8,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { h2get } = require("./h2get");
 
 const UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 const [domainsFile, configFile, logFile, mdFile, logJs] = process.argv.slice(2);
@@ -52,8 +53,19 @@ async function answers(host) {
         const cands = [];
         // ① 지금 주소가 넘겨 주는 곳
         const r = await get("https://" + cur + "/", true);
-        if (r && r.status >= 300 && r.status < 400) {
-            const to = plain(r.headers.get("location"));
+        let code = r ? r.status : 0;
+        let loc = r ? r.headers.get("location") : "";
+        // 403 이면 HTTP/2 로 한 번 더 (머니툰은 HTTP/1.1 만 막아 넘김을 못 봤음, 2026-12-23)
+        if (code === 403) {
+            const h2 = await h2get("https://" + cur + "/", UA, false);
+            if (h2) {
+                code = h2.status;
+                loc = h2.location;
+                console.log(`${key}: 403 → HTTP/2 로 다시 확인 ${code}`);
+            }
+        }
+        if (code >= 300 && code < 400) {
+            const to = plain(loc);
             if (newer(to, cur)) cands.push({ host: to, why: "옛 주소가 넘겨 줌" });
         }
         // ② 안내 페이지에 적힌 주소

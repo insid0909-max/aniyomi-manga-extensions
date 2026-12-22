@@ -163,7 +163,8 @@
   "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goraetoon.kt",
   "mangayomi/goraetoon.js",
   "domains.json",
-  "mangayomi/mtoon.js"
+  "mangayomi/mtoon.js",
+  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Mtoon.kt"
  ],
  "indexFiles": [],
  "health": [

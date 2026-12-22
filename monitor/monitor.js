@@ -5,6 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { loadExtension, request } = require("./runtime");
+const { h2get } = require("./h2get");
 
 const [configPath, stateDir, mode = "all"] = process.argv.slice(2);
 const ROOT = process.env.REPO_ROOT || process.cwd();
@@ -41,6 +42,14 @@ async function probeSite(site, origin) {
     const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
         const res = await fetch(origin + (site.probe || "/"), { headers: { "User-Agent": UA }, redirect: "follow", signal: ctrl.signal });
+        // 403 이면 HTTP/2 로 한 번 더 (머니툰은 HTTP/1.1 만 막음, 2026-12-23)
+        if (res.status === 403) {
+            const h2 = await h2get(origin + (site.probe || "/"), UA, true);
+            if (h2 && h2.status === 200) {
+                const to = (/^(https?:\/\/[^/]+)/.exec(h2.url) || [null, origin])[1];
+                return { status: 200, finalOrigin: to, marker: new RegExp(site.marker, "i").test(decodeAny(h2.body)), blocked: false };
+            }
+        }
         const text = decodeAny(Buffer.from(await res.arrayBuffer()));
         const finalOrigin = (/^(https?:\/\/[^/]+)/.exec(res.url) || [null, origin])[1];
         const cf = res.headers.get("cf-mitigated") || (/cloudflare/i.test(res.headers.get("server") || "") && /challenge|Just a moment/i.test(text));
