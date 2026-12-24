@@ -1,4 +1,4 @@
-const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon188.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.62","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
+const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon189.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.63","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
 const MT_WV_PENDING = {};
 const MT_COVERS = {};
 function mtListScript(page,query,options){return '('+function(page,query,options){
@@ -318,7 +318,7 @@ async function mtDetail10(url){
 const MT_RULES11=[['저장하지 않음 (필터 결과만 보기)','0'],['현재 조건을 인기 탭에 저장','1'],['현재 조건을 최신 탭에 저장','2'],['인기 탭을 기본값으로 복원','3'],['최신 탭을 기본값으로 복원','4'],['두 탭 모두 기본값으로 복원','5']];
 let MT_ORIGIN11='';
 // 0.1.34: 주소 규칙(다른 확장과 같게) — 직접 넣은 주소(mt_domain)는 바로 씀, 자동으로 찾은 주소(mt_origin11)가 번호가 더 크면 그 주소로 바꾸고 칸도 고침, 자동 찾기 끄면 직접 넣은 주소·기본 주소만
-const MT_DEFAULT='https://mtoon188.asia',MT_ORIGIN_RE=/^https:\/\/(?:www\.)?mtoon\d+\.asia$/;
+const MT_DEFAULT='https://mtoon189.asia',MT_ORIGIN_RE=/^https:\/\/(?:www\.)?mtoon\d+\.asia$/;
 function mtNum(o){return Number((/mtoon(\d+)\./.exec(String(o||''))||[])[1]||0);}
 // 2026-11-15: 확장이 setString 으로 직접 저장한 값은 getString 으로 읽어야 함 — get 은 설정 화면 값(mt_domain 등)만 읽어 휴대폰에선 늘 빈 값(탭 조건 저장이 안 되던 원인, 시험 런타임은 둘이 같아 안 보였음)
 function mtKv(k){try{const v=new SharedPreferences().getString(k,'');return v==null?'':String(v);}catch(_){return '';}}
