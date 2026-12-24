@@ -1,24 +1,5 @@
 {
- "changedFiles": [
-  "mangayomi/mtoon.js",
-  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Mtoon.kt",
-  "changelog.json",
-  "업데이트내역.md",
-  "애니요미업데이트내역.md"
- ],
- "domainChanges": [
-  {
-   "name": "머니툰",
-   "from": "https://mtoon188.asia",
-   "to": "https://mtoon189.asia",
-   "files": [
-    "mangayomi/mtoon.js",
-    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Mtoon.kt",
-    "changelog.json",
-    "업데이트내역.md",
-    "애니요미업데이트내역.md"
-   ]
-  }
- ],
+ "changedFiles": [],
+ "domainChanges": [],
  "notes": []
 }
