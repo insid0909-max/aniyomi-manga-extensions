@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.3.95",
+    "version": "0.3.96",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "goodtoon.js"
@@ -1221,9 +1221,8 @@ class DefaultExtension extends MProvider {
     }
 
     async popularGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_POPULAR);
-        return s ? this.baseSearch("", page, this.tabRestore(s)) : this.basePopular(page);
+        return withStatus(this.client, () => (s ? this.baseSearch("", page, this.tabRestore(s)) : this.basePopular(page)));
     }
 
     async getLatestUpdates(page) {
@@ -1231,9 +1230,8 @@ class DefaultExtension extends MProvider {
     }
 
     async latestGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_LATEST);
-        return s ? this.baseSearch("", page, this.tabRestore(s)) : this.baseLatest(page);
+        return withStatus(this.client, () => (s ? this.baseSearch("", page, this.tabRestore(s)) : this.baseLatest(page)));
     }
 
     async search(query, page, filters) {
@@ -1444,6 +1442,16 @@ async function statusRefresh(client) {
         if (r.statusCode === 200 && body.trim().startsWith("{")) p.setString("status_json", body);
     } catch (e) {
         // 다음 기회에 다시 받음
+    }
+}
+
+// 2026-12-25: 점검 상태·업데이트 내역(저장소 요청 3~4번, 약 1초)을 먼저 기다리지 않고 목록과 동시에 받음 (진단 기록: 목록이 매번 3.4~3.7초)
+async function withStatus(client, fn) {
+    const st = statusRefresh(client).catch(() => {});
+    try {
+        return await fn();
+    } finally {
+        await st;
     }
 }
 
