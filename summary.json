@@ -1,19 +1,23 @@
 {
  "changedFiles": [
-  "mangayomi/mtoon.js",
-  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Mtoon.kt",
+  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Wolftoon.kt",
+  "mangayomi/wolftoon.js",
+  "mangayomi/wolftoon_comic.js",
+  "domains.json",
   "changelog.json",
   "업데이트내역.md",
   "애니요미업데이트내역.md"
  ],
  "domainChanges": [
   {
-   "name": "머니툰",
-   "from": "https://mtoon189.asia",
-   "to": "https://mtoon190.asia",
+   "name": "늑대닷컴",
+   "from": "https://wfwf565.com",
+   "to": "https://wfwf567.com",
    "files": [
-    "mangayomi/mtoon.js",
-    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Mtoon.kt",
+    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Wolftoon.kt",
+    "mangayomi/wolftoon.js",
+    "mangayomi/wolftoon_comic.js",
+    "domains.json",
     "changelog.json",
     "업데이트내역.md",
     "애니요미업데이트내역.md"
