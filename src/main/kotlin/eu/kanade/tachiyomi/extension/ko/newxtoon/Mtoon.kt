@@ -86,7 +86,8 @@ class Mtoon : DiagSource("mtoon"), ConfigurableSource {
 
     override val client: okhttp3.OkHttpClient = network.client.newBuilder()
         .apply { interceptors().add(0, FriendlyErrors) }
-        .apply { interceptors().add(1, ImageRetry) }
+        .apply { interceptors().add(1, okhttp3.Interceptor { chain -> imageAhead.intercept(chain) }) }
+        .apply { interceptors().add(2, ImageRetry) }
         .addInterceptor(SiteRateLimit(HOST_REGEX))
         .addInterceptor { chain -> domainIntercept(chain) }
         .addInterceptor(NoticeFollow(HOST_REGEX, MARK))
@@ -484,6 +485,7 @@ class Mtoon : DiagSource("mtoon"), ConfigurableSource {
      * 그림 미리 준비 (2026-11-06): 그림 서버(Cloudflare)는 처음 요청된 그림을 원래 서버에서 가져오느라 한 장에 1.5~2초,
      * 저장된 그림은 0.2초. 애니요미는 그림을 한 장씩 차례로 받아 느림(망가요미는 여러 장 동시라 괜찮음)
      * → 회차를 열 때 모든 그림에 HEAD(내용 없이 머리만) 를 6장씩 동시에 뒤에서 보내 서버가 미리 가져다 두게 함
+     * 2026-12-27: 그래도 한 장씩 받아 늦음 → 읽는 곳 앞쪽 12장은 ImageAhead 가 통째로 미리 받음 (HEAD 는 그 뒤 그림만)
      */
     private val warmClient by lazy {
         okhttp3.OkHttpClient.Builder()
@@ -492,6 +494,8 @@ class Mtoon : DiagSource("mtoon"), ConfigurableSource {
             .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .build()
     }
+
+    private val imageAhead by lazy { ImageAhead(warmClient) }
 
     private val warmPool by lazy {
         java.util.concurrent.Executors.newFixedThreadPool(6) { r -> Thread(r, "mtoon-warm").apply { isDaemon = true } }
@@ -503,7 +507,8 @@ class Mtoon : DiagSource("mtoon"), ConfigurableSource {
         } catch (e: Throwable) {
             return
         }
-        urls.forEach { u ->
+        imageAhead.open(urls, h)
+        urls.drop(ImageAhead.WINDOW).forEach { u ->
             try {
                 warmPool.execute {
                     try {
