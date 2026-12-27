@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.83",
+    "version": "0.1.84",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -62,7 +62,7 @@ async function siteWait(url) {
 // ---------- 사이트 사람 확인 화면 (2026-12-20) ----------
 // 북코는 요청이 많으면 정상 응답(200)으로 "확인 중" 화면(그림 고르기)을 줌 → 엉뚱한 오류 대신 웹뷰에서 통과하라고 알림.
 // 확장이 그림을 대신 고르지는 않음(사이트가 자동 접근을 막는 장치). 뜬 직후 10초는 요청을 더 보내지 않음
-const HUMAN_MSG = "🛡 북코가 사람 확인 화면(그림 고르기)을 띄웠어요. 오른쪽 위 지구본(웹뷰)으로 열어 그림을 골라 통과한 뒤, 몇 초 있다가 다시 시도해 주세요.";
+const HUMAN_MSG = "🛡 북코가 사람 확인 화면(그림 고르기)을 띄웠어요. 목록이나 작품 화면의 지구본(웹뷰)으로 열어 그림을 골라 통과한 뒤, 몇 초 있다가 다시 시도해 주세요.";
 function isHumanCheck(body) {
     const b = String(body || "").substring(0, 20000);
     return /<title>\s*확인 중\s*<\/title>/.test(b) && /자동 수집 프로그램|Automated access/i.test(b) && b.indexOf('data-page="app"') < 0;
@@ -78,6 +78,14 @@ function humanSeen() {
     try {
         new SharedPreferences().setString("human_at", String(Date.now()));
     } catch (e) {}
+}
+// 회차 화면에는 지구본이 없어 오류 대신 본문 자리에 웹뷰로 여는 링크를 보여 줌 (2026-12-27). 그림은 사용자가 직접 고름
+function humanPage(url) {
+    const href = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    return "<h2>🛡 북코가 사람 확인을 요청했어요</h2>" +
+        "<p>이 글은 소설 본문이 아니라 안내예요.</p>" +
+        `<h3><a href="${href}">👉 여기를 눌러 그림 맞추기</a></h3>` +
+        "<p>그림을 골라 통과한 뒤, 10초쯤 있다가 이 회차를 나갔다가 다시 열어 주세요.</p>";
 }
 function humanGuard() {
     if (Date.now() - humanAt() < 10 * 1000) throw new Error(HUMAN_MSG);
@@ -830,6 +838,15 @@ class DefaultExtension extends MProvider {
 
     // ---------- 본문 ----------
     async getHtmlContent(name, url) {
+        try {
+            return await this.chapterHtml(name, url);
+        } catch (e) {
+            if (String((e && e.message) || e).indexOf(HUMAN_MSG) < 0) throw e;
+            return humanPage(this.base + this.path(url));
+        }
+    }
+
+    async chapterHtml(name, url) {
         const d = await this.page(this.base + this.path(url));
         const ep = d.props.episode || {};
         const body = ep.body || {};
