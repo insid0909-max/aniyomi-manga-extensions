@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": false,
-    "version": "0.1.105",
+    "version": "0.1.106",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "toonkor.js"
@@ -1133,8 +1133,23 @@ class DefaultExtension extends MProvider {
     }
 
     // ---------- 이미지 ----------
+    /**
+     * 회차 화면: 고정 이름(Pixel 7·Chrome 124) 대신 앱이 넣는 휴대폰 웹뷰 이름으로 받음 (2026-12-27)
+     * 화면은 고정 이름, 그림은 휴대폰 이름이라 서로 달랐음 → 애니요미판처럼 둘 다 휴대폰 이름. 안 되면 예전 방식.
+     */
+    async pageHtml(u) {
+        try {
+            const res = await new Client().get(u, { "Referer": this.base + "/" });
+            const body = String((res && res.body) || "");
+            if (Number(res.statusCode) === 200 && /var\s+toon_img\s*=\s*'[A-Za-z0-9+/=]+'/.test(body)) return body;
+        } catch (e) {
+            // 아래 예전 방식으로
+        }
+        return this.get(u);
+    }
+
     async getPageList(url) {
-        const html = await this.get(this.url(this.path(url)));
+        const html = await this.pageHtml(this.url(this.path(url)));
         // toon_img: img 태그 묶음을 base64 로 감싼 값 (사이트 스크립트도 그대로 풀어서 화면에 넣음)
         const m = /var\s+toon_img\s*=\s*'([A-Za-z0-9+/=]+)'/.exec(html);
         const inner = m ? b64ToUtf8(m[1]) : "";
