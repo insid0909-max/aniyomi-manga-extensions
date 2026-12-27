@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 2,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.1.84",
+    "version": "0.1.85",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "bookkor.js"
@@ -79,13 +79,13 @@ function humanSeen() {
         new SharedPreferences().setString("human_at", String(Date.now()));
     } catch (e) {}
 }
-// 회차 화면에는 지구본이 없어 오류 대신 본문 자리에 웹뷰로 여는 링크를 보여 줌 (2026-12-27). 그림은 사용자가 직접 고름
-function humanPage(url) {
-    const href = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    return "<h2>🛡 북코가 사람 확인을 요청했어요</h2>" +
+// 회차 오류 화면에는 지구본이 없어 본문 자리에 통과하는 순서를 보여 줌 (2026-12-27). 본문 속 링크는 앱에서 눌러도 반응이 없음(사용자 확인)
+function humanPage() {
+    return "<h2>🛡 북코가 사람 확인(그림 맞추기)을 요청했어요</h2>" +
         "<p>이 글은 소설 본문이 아니라 안내예요.</p>" +
-        `<h3><a href="${href}">👉 여기를 눌러 그림 맞추기</a></h3>` +
-        "<p>그림을 골라 통과한 뒤, 10초쯤 있다가 이 회차를 나갔다가 다시 열어 주세요.</p>";
+        "<p>1. 화면 가운데를 한 번 눌러 위쪽에 지구본(🌐)이 보이면 누르세요.</p>" +
+        "<p>2. 지구본이 없으면 뒤로 나가 작품이나 목록 화면의 지구본을 누르세요.</p>" +
+        "<p>3. 그림을 골라 통과한 뒤, 10초쯤 있다가 이 회차를 다시 열어 주세요.</p>";
 }
 function humanGuard() {
     if (Date.now() - humanAt() < 10 * 1000) throw new Error(HUMAN_MSG);
@@ -842,7 +842,7 @@ class DefaultExtension extends MProvider {
             return await this.chapterHtml(name, url);
         } catch (e) {
             if (String((e && e.message) || e).indexOf(HUMAN_MSG) < 0) throw e;
-            return humanPage(this.base + this.path(url));
+            return humanPage();
         }
     }
 
