@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": true,
-    "version": "0.3.84",
+    "version": "0.3.85",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "toon11.js"
@@ -1076,10 +1076,8 @@ class DefaultExtension extends MProvider {
     }
 
     async popularGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_POPULAR);
-        if (s) return this.categoryList(page, this.tabRestore(s));
-        return this.listPage(T11_LISTS[0][1], "", page);
+        return withStatus(this.client, () => (s ? this.categoryList(page, this.tabRestore(s)) : this.listPage(T11_LISTS[0][1], "", page)));
     }
 
     async getLatestUpdates(page) {
@@ -1087,10 +1085,8 @@ class DefaultExtension extends MProvider {
     }
 
     async latestGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_LATEST);
-        if (s) return this.categoryList(page, this.tabRestore(s));
-        return this.listPage(T11_LISTS[1][1], "", page);
+        return withStatus(this.client, () => (s ? this.categoryList(page, this.tabRestore(s)) : this.listPage(T11_LISTS[1][1], "", page)));
     }
 
     /** 필터(목록 종류 · 장르)로 고른 목록 */
@@ -1468,6 +1464,16 @@ async function statusRefresh(client) {
         if (r.statusCode === 200 && body.trim().startsWith("{")) p.setString("status_json", body);
     } catch (e) {
         // 다음 기회에 다시 받음
+    }
+}
+
+// 2026-12-29: 점검 상태·업데이트 내역(저장소 요청, 약 1초)을 먼저 기다리지 않고 목록과 동시에 받음 (굿툰 0.3.96 과 같은 코드)
+async function withStatus(client, fn) {
+    const st = statusRefresh(client).catch(() => {});
+    try {
+        return await fn();
+    } finally {
+        await st;
     }
 }
 
