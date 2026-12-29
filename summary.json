@@ -1,19 +1,19 @@
 {
  "changedFiles": [
-  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Toonkor.kt",
-  "mangayomi/toonkor.js",
+  "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
+  "mangayomi/goodtoon.js",
   "changelog.json",
   "업데이트내역.md",
   "애니요미업데이트내역.md"
  ],
  "domainChanges": [
   {
-   "name": "툰코",
-   "from": "https://020.toonkor.net",
-   "to": "https://021.toonkor.net",
+   "name": "굿툰",
+   "from": "https://www.goodtoon018.com",
+   "to": "https://www.goodtoon019.com",
    "files": [
-    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Toonkor.kt",
-    "mangayomi/toonkor.js",
+    "src/main/kotlin/eu/kanade/tachiyomi/extension/ko/newxtoon/Goodtoon.kt",
+    "mangayomi/goodtoon.js",
     "changelog.json",
     "업데이트내역.md",
     "애니요미업데이트내역.md"
