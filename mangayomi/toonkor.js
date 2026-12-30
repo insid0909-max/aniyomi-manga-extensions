@@ -9,7 +9,7 @@ const mangayomiSources = [{
     "itemType": 0,
     "isNsfw": true,
     "hasCloudflare": false,
-    "version": "0.1.108",
+    "version": "0.1.109",
     "dateFormat": "",
     "dateFormatLocale": "",
     "pkgPath": "toonkor.js"
@@ -1238,9 +1238,8 @@ class DefaultExtension extends MProvider {
     }
 
     async popularGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_POPULAR);
-        return s ? this.baseSearch("", page, this.tabRestore(s)) : this.basePopular(page);
+        return withStatus(this.client, () => (s ? this.baseSearch("", page, this.tabRestore(s)) : this.basePopular(page)));
     }
 
     async getLatestUpdates(page) {
@@ -1248,9 +1247,8 @@ class DefaultExtension extends MProvider {
     }
 
     async latestGuarded(page) {
-        await statusRefresh(this.client);
         const s = this.tabLoad(TAB_KEY_LATEST);
-        return s ? this.baseSearch("", page, this.tabRestore(s)) : this.baseLatest(page);
+        return withStatus(this.client, () => (s ? this.baseSearch("", page, this.tabRestore(s)) : this.baseLatest(page)));
     }
 
     async search(query, page, filters) {
@@ -1482,6 +1480,16 @@ async function statusRefresh(client) {
         if (r.statusCode === 200 && body.trim().startsWith("{")) p.setString("status_json", body);
     } catch (e) {
         // 다음 기회에 다시 받음
+    }
+}
+
+// 2026-12-31: 점검 상태·업데이트 내역(저장소 요청, 약 1초)을 먼저 기다리지 않고 목록과 동시에 받음 (굿툰 0.3.96 과 같은 코드)
+async function withStatus(client, fn) {
+    const st = statusRefresh(client).catch(() => {});
+    try {
+        return await fn();
+    } finally {
+        await st;
     }
 }
 
