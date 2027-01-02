@@ -6,7 +6,7 @@
    "domainSince": "2026-11-24T06:07:17.593Z",
    "ok": true,
    "msg": "목록 23개, 회차 624개, 이미지 214장(첫 그림 열림), 연재",
-   "checkedAt": "2027-01-02T00:37:49.188Z"
+   "checkedAt": "2027-01-02T03:41:47.118Z"
   },
   "goodtoon": {
    "origin": "https://www.goodtoon019.com",
@@ -14,7 +14,7 @@
    "domainSince": "2026-12-29T00:38:06.100Z",
    "ok": true,
    "msg": "목록 63개, 회차 191개, 이미지 87장(첫 그림 열림), 연재",
-   "checkedAt": "2027-01-02T00:37:50.517Z"
+   "checkedAt": "2027-01-02T03:41:48.886Z"
   },
   "blacktoon": {
    "origin": "https://blacktoon571.com",
@@ -22,7 +22,7 @@
    "domainSince": "2026-12-11T00:37:47.758Z",
    "ok": true,
    "msg": "목록 24개, 회차 221개, 이미지 16장(첫 그림 열림), 완결",
-   "checkedAt": "2027-01-02T00:37:53.555Z"
+   "checkedAt": "2027-01-02T03:41:51.792Z"
   },
   "wolftoon": {
    "origin": "https://wfwf571.com",
@@ -30,23 +30,23 @@
    "domainSince": "2027-01-01T00:38:02.068Z",
    "ok": true,
    "msg": "목록 36개, 회차 138개, 이미지 59장(첫 그림 열림), 연재",
-   "checkedAt": "2027-01-02T00:37:57.772Z"
+   "checkedAt": "2027-01-02T03:41:56.794Z"
   },
   "bookkor": {
-   "origin": "https://029.bookkor.com",
+   "origin": "https://030.bookkor.com",
    "domain": "alive",
-   "domainSince": "2027-01-01T04:01:24.581Z",
+   "domainSince": "2027-01-02T03:41:41.305Z",
    "ok": false,
    "msg": "🛡 북코가 사람 확인 화면(그림 고르기)을 띄웠어요. 목록이나 작품 화면의 지구본(웹뷰)으로 열어 그림을 골라 통과한 뒤, 몇 초 있다가 다시 시도해 주세요.",
-   "checkedAt": "2027-01-02T00:37:59.403Z"
+   "checkedAt": "2027-01-02T03:41:58.423Z"
   },
   "toonkor": {
-   "origin": "https://022.toonkor.net",
+   "origin": "https://023.toonkor.net",
    "domain": "alive",
-   "domainSince": "2026-12-30T03:43:43.557Z",
+   "domainSince": "2027-01-02T03:41:41.967Z",
    "ok": true,
    "msg": "목록 30개, 회차 155개, 이미지 25장(첫 그림 열림), 연재",
-   "checkedAt": "2027-01-02T00:38:00.610Z"
+   "checkedAt": "2027-01-02T03:42:00.543Z"
   },
   "goraetoon": {
    "origin": "https://011.grtoon.com",
@@ -54,7 +54,7 @@
    "domainSince": "2026-12-30T03:43:43.732Z",
    "ok": true,
    "msg": "목록 30개, 회차 20개, 이미지 182장(첫 그림 열림), 연재",
-   "checkedAt": "2027-01-02T00:38:05.043Z"
+   "checkedAt": "2027-01-02T03:42:04.714Z"
   },
   "mtoon": {
    "origin": "https://mtoon191.asia",
@@ -64,12 +64,12 @@
   "toon11": {
    "ok": true,
    "msg": "목록 101개, 회차 320개, 이미지 23장(첫 그림 열림), 상태 미확인",
-   "checkedAt": "2027-01-02T00:37:56.568Z"
+   "checkedAt": "2027-01-02T03:41:55.109Z"
   },
   "wolftoon_comic": {
    "ok": true,
    "msg": "목록 36개, 회차 1145개, 이미지 17장(첫 그림 열림), 상태 미확인",
-   "checkedAt": "2027-01-02T00:38:03.157Z"
+   "checkedAt": "2027-01-02T03:42:02.250Z"
   }
  }
 }
