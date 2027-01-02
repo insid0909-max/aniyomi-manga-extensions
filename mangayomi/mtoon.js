@@ -1,4 +1,4 @@
-const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon191.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.65","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
+const mangayomiSources = [{"id":870214019,"name":"머니툰 웹툰","lang":"ko","baseUrl":"https://mtoon192.asia","apiUrl":"","iconUrl":"https://raw.githubusercontent.com/insid0909-max/aniyomi-manga-extensions/gh-pages/icon/eu.kanade.tachiyomi.extension.ko.newxtoon.png","typeSource":"single","itemType":0,"isNsfw":true,"hasCloudflare":false,"version": "0.1.66","dateFormat":"","dateFormatLocale":"","pkgPath":"mtoon.js"}];
 const MT_WV_PENDING = {};
 const MT_COVERS = {};
 function mtListScript(page,query,options){return '('+function(page,query,options){
@@ -177,7 +177,7 @@ async function mtFirstList(page,query,options){
     try{return await mtFirstListInner(page,query,options);}finally{mtPathNote(t0);}
 }
 async function mtFirstListInner(page,query,options){
-    const key=mtBase11()+'|'+JSON.stringify([page,query,options||null]),hit=MT_LIST_CACHE[key];
+    const base0=mtBase11(),key=base0+'|'+JSON.stringify([page,query,options||null]),hit=MT_LIST_CACHE[key];
     if(hit&&Date.now()-hit.at<5*60000){MT_PATH='기억';return hit.value;}
     if(!mtDirectOff()){
         try{
@@ -188,7 +188,10 @@ async function mtFirstListInner(page,query,options){
             if(v.pages[1]&&out.hasNextPage)MT_LIST_CACHE[mtBase11()+'|'+JSON.stringify([page+1,query,options||null])]={at:Date.now(),value:mtListOut(v.origin,v.pages[1])};
             MT_PATH='바로';
             return out;
-        }catch(e){var directBad=true;MT_PATH='바로 실패 → ';}
+        }catch(e){
+            if(await mtMoveIfDead(e,base0))return await mtFirstListInner(page,query,options);
+            var directBad=true;MT_PATH='바로 실패 → ';
+        }
     }
     const viaWebview=await mtFirstListWv(page,query,options,key);
     if(directBad)mtDirectFailed();
@@ -216,8 +219,12 @@ async function mtFirstListWv(page,query,options,key){
 }
 async function mtRead07(url,mode){
     const text=String(url||''),m=/^https:\/\/(?:www\.)?mtoon\d+\.asia\/(list|detail)\.php\?(?:[^#]*&)?(i|wi)=(\d+)(?:&[^#]*)?$/.exec(text);
+    const base0=mtBase11();
     if(m&&!mtDirectOff()){
-        try{return await mtDirectRead(mode,m[3]);}catch(e){var directBad=true;}
+        try{return await mtDirectRead(mode,m[3]);}catch(e){
+            if(await mtMoveIfDead(e,base0))try{return await mtDirectRead(mode,m[3]);}catch(_){}
+            var directBad=true;
+        }
     }
     const viaWebview=await mtRead07Wv(text,mode,m);
     if(directBad)mtDirectFailed();
@@ -318,7 +325,7 @@ async function mtDetail10(url){
 const MT_RULES11=[['저장하지 않음 (필터 결과만 보기)','0'],['현재 조건을 인기 탭에 저장','1'],['현재 조건을 최신 탭에 저장','2'],['인기 탭을 기본값으로 복원','3'],['최신 탭을 기본값으로 복원','4'],['두 탭 모두 기본값으로 복원','5']];
 let MT_ORIGIN11='';
 // 0.1.34: 주소 규칙(다른 확장과 같게) — 직접 넣은 주소(mt_domain)는 바로 씀, 자동으로 찾은 주소(mt_origin11)가 번호가 더 크면 그 주소로 바꾸고 칸도 고침, 자동 찾기 끄면 직접 넣은 주소·기본 주소만
-const MT_DEFAULT='https://mtoon191.asia',MT_ORIGIN_RE=/^https:\/\/(?:www\.)?mtoon\d+\.asia$/;
+const MT_DEFAULT='https://mtoon192.asia',MT_ORIGIN_RE=/^https:\/\/(?:www\.)?mtoon\d+\.asia$/;
 function mtNum(o){return Number((/mtoon(\d+)\./.exec(String(o||''))||[])[1]||0);}
 // 2026-11-15: 확장이 setString 으로 직접 저장한 값은 getString 으로 읽어야 함 — get 은 설정 화면 값(mt_domain 등)만 읽어 휴대폰에선 늘 빈 값(탭 조건 저장이 안 되던 원인, 시험 런타임은 둘이 같아 안 보였음)
 function mtKv(k){try{const v=new SharedPreferences().getString(k,'');return v==null?'':String(v);}catch(_){return '';}}
@@ -532,8 +539,9 @@ async function mtProbe(origin) {
     // 0.1.59 (2026-12-01): 휴대폰에서 다트 통신은 451·연결 실패인데 앱 기본 통신으로는 mtoon178 이 200 + 로고로 열림(진단 기록으로 확인)
     // → 다트 통신이 안 되면 앱 기본 통신(앱이 웹뷰 브라우저 표시를 넣어 줌)으로 한 번 더 확인
     try {
+        // 0.1.66: 앱 통신은 넘김을 조용히 따라가므로(190 을 열어도 192 화면) 화면에 적힌 자기 주소가 더 큰 번호면 그 주소
         const r = await Promise.race([new Client().get(origin + "/", { Referer: origin + "/" }), new Promise((ok) => setTimeout(() => ok(null), 6000))]);
-        if (r && Number(r.statusCode) === 200 && String(r.body || "").includes("money_toon.png")) return { ok: origin, app: true };
+        if (r && Number(r.statusCode) === 200 && String(r.body || "").includes("money_toon.png")) return { ok: mtSelfHost(r.body, origin) || origin, app: true };
     } catch (e) {
         // 안 열림
     }
@@ -560,18 +568,21 @@ function mtNoteText() {
 }
 // 0.1.60 (2026-12-11): 옛 주소가 새 주소로 넘겨 줘도 망가요미 통신(바로 받기)은 넘어간 주소를 알려 주지 않아 옛 주소에 머묾(178 → 183 을 못 따라감)
 // → 받은 머니툰 화면(로고 있음) 속 자기 주소 https://mtoonN.asia (그림 서버 img. 는 뺌)가 2번 이상 나오고 지금보다 큰 번호면 그 주소로. 따로 요청하지 않음
+function mtSelfHost(html, cur) {
+    const s = String(html || ""), cnt = {};
+    if (!s.includes("money_toon.png")) return "";
+    const re = /https:\/\/(img\.)?((?:www\.)?mtoon\d+\.asia)/gi;
+    let m;
+    while ((m = re.exec(s))) if (!m[1]) { const h = m[2].toLowerCase(); cnt[h] = (cnt[h] || 0) + 1; }
+    const best = Object.keys(cnt).filter((h) => cnt[h] >= 2 && mtNum(h) > mtNum(cur)).sort((a, b) => mtNum(b) - mtNum(a))[0];
+    return best ? "https://" + best : "";
+}
 function mtLearnHost(html) {
     try {
         if (!mtAutoOn()) return "";
-        const s = String(html || "");
-        if (!s.includes("money_toon.png")) return "";
-        const cur = mtBase11(), cnt = {};
-        const re = /https:\/\/(img\.)?((?:www\.)?mtoon\d+\.asia)/gi;
-        let m;
-        while ((m = re.exec(s))) if (!m[1]) { const h = m[2].toLowerCase(); cnt[h] = (cnt[h] || 0) + 1; }
-        const best = Object.keys(cnt).filter((h) => cnt[h] >= 2 && mtNum(h) > mtNum(cur)).sort((a, b) => mtNum(b) - mtNum(a))[0];
-        if (!best) return "";
-        const o = "https://" + best;
+        const o = mtSelfHost(html, mtBase11());
+        if (!o) return "";
+        const best = o.replace("https://", "");
         if (mtManual()) try { new SharedPreferences().setString("mt_domain", o); } catch (_) {}
         mtRemember11(o);
         mtNoteSave(`넘겨 받은 새 주소 ${best} 로 바꿈`);
@@ -619,27 +630,53 @@ async function mtFollow() {
         // 다음 기회에
     }
 }
-async function mtDiscover() {
-    if (Date.now() - MT_DISC_AT < 60000) return "";
+// 0.1.66 (2027-01-02, 사용자 "망가요미 최신 주소 못 찾음"): 191 이 넘겨 주지 않고 526 오류만 냄 →
+//  ① 인기·최신이 동시에 불러도 찾기는 한 번만 하고 결과를 같이 씀 ② 더 큰 번호가 확인되면 0.7초만 더 보고 바로 끝냄(없는 번호를 끝까지 안 기다림)
+//  ③ 9초가 지나도 그때까지 찾은 주소는 버리지 않음
+let MT_DISC_RUN = null;
+function mtDiscover() {
+    if (MT_DISC_RUN) return MT_DISC_RUN;
+    if (Date.now() - MT_DISC_AT < 60000) return Promise.resolve("");
     MT_DISC_AT = Date.now();
-    const cur = mtBase11();
-    const work = (async () => {
-        const listed = await mtListed();
-        const n = mtNum(cur) || mtNum(MT_DEFAULT);
-        const pool = [];
-        if (listed) pool.push(listed);
-        for (let i = n - 2; i <= n + 8; i++) if (i > 0) pool.push("https://mtoon" + i + ".asia");
-        if (!pool.includes(cur)) pool.push(cur);
-        const res = await Promise.all([...new Set(pool)].map((o) => mtProbe(o)));
-        const ok = res.map((x) => x.ok).filter(Boolean);
-        const moved = [...new Set(res.map((x) => x.moved).filter((x) => x && !ok.includes(x)))];
-        for (const r of await Promise.all(moved.map((o) => mtProbe(o)))) if (r.ok) ok.push(r.ok);
-        ok.sort((a, b) => mtNum(b) - mtNum(a));
-        return ok.find((o) => o !== cur) || "";
-    })();
-    let timer;
-    const out = await Promise.race([work, new Promise((r) => { timer = setTimeout(() => r(""), 9000); })]);
-    return out || "";
+    MT_DISC_RUN = mtDiscoverRun().catch(() => "").then((v) => { MT_DISC_RUN = null; return v; });
+    return MT_DISC_RUN;
+}
+function mtDiscoverRun() {
+    const cur = mtBase11(), ok = [], seen = {};
+    return new Promise((done) => {
+        let soon = false;
+        const finish = () => done(ok.filter((o) => o !== cur).sort((a, b) => mtNum(b) - mtNum(a))[0] || "");
+        setTimeout(finish, 9000);
+        const look = async (origin) => {
+            if (seen[origin]) return;
+            seen[origin] = true;
+            const r = await mtProbe(origin);
+            if (r.ok) {
+                ok.push(r.ok);
+                if (!soon && mtNum(r.ok) > mtNum(cur)) { soon = true; setTimeout(finish, 700); }
+            } else if (r.moved) await look(r.moved);
+        };
+        const n = mtNum(cur) || mtNum(MT_DEFAULT), work = [mtListed().then((l) => (l ? look(l) : null))];
+        for (let i = Math.max(1, n - 2); i <= n + 8; i++) work.push(look("https://mtoon" + i + ".asia"));
+        Promise.all(work.map((w) => w.catch(() => null))).then(finish);
+    });
+}
+// 찾은 주소를 기억 (직접 넣은 주소 칸도 고침)
+function mtMoveTo(found) {
+    if (mtManual()) try { new SharedPreferences().setString("mt_domain", found); } catch (_) {}
+    mtRemember11(found);
+    mtNoteSave(`새 주소 ${found.replace("https://", "")} 로 바꿈`);
+}
+// 바로 받기가 서버 오류(5xx)·접근 차단(451)·연결 실패면 웹뷰를 기다리지 않고 바로 새 주소를 찾음(애니요미와 같게). 주소가 바뀌었으면 true
+// 보안 확인(403)·시간 초과·화면 해석 실패는 주소 문제가 아닐 수 있어 예전처럼 웹뷰로
+async function mtMoveIfDead(e, before) {
+    const m = String((e && e.message) || e || "");
+    if (MT_TRY || !mtAutoOn()) return false;
+    if (!/HTTP (?:5\d\d|451)\b/.test(m) && !/ClientException|SocketException|Failed host lookup|HandshakeException|Connection (?:refused|reset|closed)|connect(?:ion)? error/i.test(m)) return false;
+    if (mtBase11() !== before) return true; // 같이 부른 다른 목록이 이미 바꿈
+    const found = await mtDiscover();
+    if (found && mtNum(found) > mtNum(mtBase11())) mtMoveTo(found);
+    return mtBase11() !== before;
 }
 
 // 다른 주소로 한 번 불러 보기 (웹뷰가 머니툰 로고를 확인해야 성공, 성공하면 mtFirstList 가 그 주소를 기억)
@@ -663,13 +700,13 @@ async function mtTryOrigin(origin, run) {
             return await base.apply(this, arguments);
         } catch (e) {
             const m = String((e && e.message) || e || "");
-            if (/로고 미확인|허용 범위 밖|빈 응답|호출 실패|fetch 실패|HTTP 5\d\d/.test(m) && Date.now() - t0 < 15000) {
+            if (/로고 미확인|허용 범위 밖|빈 응답|호출 실패|fetch 실패|초과|HTTP (?:5\d\d|451)/.test(m)) {
                 const found = mtAutoOn() ? await mtDiscover() : "";
                 if (found && found !== mtBase11()) {
                     // 직접 넣은 주소가 안 열려서 찾은 주소(머니툰 화면 확인됨) → 설정 칸도 그 주소로 고침
-                    if (mtManual()) try { new SharedPreferences().setString("mt_domain", found); } catch (_) {}
-                    mtRemember11(found);
-                    try {
+                    mtMoveTo(found);
+                    // 앱이 목록을 40초까지만 기다리므로 늦었으면 주소만 기억(다음에 열 때 그 주소로)
+                    if (Date.now() - t0 < 25000) try {
                         return await mtTryOrigin(found, () => base.apply(this, arguments));
                     } catch (e2) {
                         // 아래 원래 오류로 (찾은 주소는 기억해 둠 — 다음에 그 주소로)

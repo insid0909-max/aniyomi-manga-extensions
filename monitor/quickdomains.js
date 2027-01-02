@@ -68,6 +68,25 @@ async function answers(host) {
             const to = plain(loc);
             if (newer(to, cur)) cands.push({ host: to, why: "옛 주소가 넘겨 줌" });
         }
+        // ①-2 지금 주소가 넘겨 주지 않고 죽었으면(연결 안 됨·5xx) 바로 앞 번호 5개가 넘겨 주는 곳도 봄
+        // (2027-01-02 머니툰: 191 은 526 오류만, 183~190 은 모두 192 로 넘겨 줌). 감시 config 에 번호 모양이 있는 사이트만
+        const site = (config.sites || []).find((x) => x.key === key && new RegExp(x.pattern).test(v.baseUrl));
+        if (site && !cands.length && (code === 0 || code >= 500)) {
+            const n = parseInt(new RegExp(site.pattern).exec(v.baseUrl)[1], 10);
+            const olds = [1, 2, 3, 4, 5].map((i) => n - i).filter((i) => i > 0).map((i) => site.format.replace("{n}", String(i).padStart(site.pad || 0, "0")));
+            const tos = await Promise.all(olds.map(async (o) => {
+                const a = await get(o + "/", true);
+                let c = a ? a.status : 0;
+                let l = a ? a.headers.get("location") : "";
+                if (c === 403) {
+                    const h2 = await h2get(o + "/", UA, false);
+                    if (h2) { c = h2.status; l = h2.location; }
+                }
+                return c >= 300 && c < 400 ? plain(l) : "";
+            }));
+            console.log(`${key}: 지금 주소 ${cur} 안 열림(${code}) → 앞 번호가 넘겨 주는 곳: ${[...new Set(tos.filter(Boolean))].join(", ") || "없음"}`);
+            for (const h of new Set(tos)) if ((new RegExp(site.pattern).test("https://" + h) || new RegExp(site.pattern).test("https://www." + h)) && newer(h, cur)) cands.push({ host: h, why: "앞 번호 주소가 넘겨 줌" });
+        }
         // ② 안내 페이지에 적힌 주소
         for (const g of (config.guides || []).filter((x) => x.key === key)) {
             const gr = await get(g.url, false);
